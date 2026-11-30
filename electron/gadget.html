@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Rafiq</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent !important;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        user-select: none;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      svg {
+        shape-rendering: geometricPrecision;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        background: transparent;
+      }
+
+      .edge-lip {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 128px;
+        height: 6px;
+        transform: translate3d(-50%, 0, 0);
+        border-radius: 0 0 8px 8px;
+        background: linear-gradient(90deg, #0f4c4c 0%, #c8a24e 50%, #0f4c4c 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.94;
+        transition:
+          transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 220ms ease;
+        will-change: transform, opacity;
+      }
+      .edge-lip::after {
+        content: "";
+        width: 36px;
+        height: 2px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.75);
+      }
+      body.expanded .edge-lip {
+        transform: translate3d(-50%, -100%, 0);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .card-shell {
+        margin-top: 6px;
+        transform: translate3d(0, -118%, 0) scale(0.96);
+        opacity: 0;
+        transition:
+          transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform, opacity;
+        pointer-events: none;
+      }
+      body.expanded .card-shell {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .card {
+        width: 428px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, rgba(11, 18, 26, 0.96) 0%, rgba(14, 30, 34, 0.96) 100%);
+        border: 1px solid rgba(200, 162, 78, 0.42);
+        box-shadow: 0 6px 14px rgba(2, 6, 12, 0.28);
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+      }
+      .card:hover {
+        border-color: rgba(226, 194, 117, 0.58);
+      }
+      .brand-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        object-fit: contain;
+        flex-shrink: 0;
+      }
+      .prayer-col {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .arabic {
+        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 21px;
+        font-weight: 700;
+        color: #e2c275;
+        line-height: 1;
+      }
+      .name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      .clock {
+        font-family: "Cascadia Mono", "Consolas", monospace;
+        font-size: 12px;
+        color: #cbd5e1;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .divider {
+        width: 1px;
+        height: 28px;
+        background: rgba(148, 163, 184, 0.28);
+        flex-shrink: 0;
+      }
+      .meta-col {
+        flex: 1;
+        min-width: 0;
+      }
+      .countdown {
+        font-family: "Cascadia Mono", "Consolas", monospace;
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: #ffffff;
+        line-height: 1.2;
+      }
+      .lock-hint {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="edge-lip"></div>
+
+      <div class="card-shell">
+        <div id="gadget-card" class="card">
+          <img
+            id="g-icon"
+            class="brand-icon"
+            src="../assets/icon.png"
+            alt="Rafiq"
+          />
+
+          <div class="prayer-col">
+            <span id="g-ar" class="arabic">المغرب</span>
+            <span id="g-en" class="name">Maghrib</span>
+            <span id="g-time" class="clock">--:--</span>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="meta-col">
+            <div id="g-countdown" class="countdown">--:--:--</div>
+            <div id="g-lock" class="lock-hint">Lock --:--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document.getElementById('gadget-card').addEventListener('click', () => {
+        window.rafiqDesktop.openMainWindow();
+      });
+
+      window.rafiqDesktop.onGadgetOrigin((origin) => {
+        if (origin) {
+          document.getElementById('g-icon').src =
+            origin + '/assets/aistudio/Rafiq_Icon_b1df2eb7.png';
+        }
+      });
+
+      window.rafiqDesktop.onGadgetState((state) => {
+        if (state && state.expanded) {
+          document.body.classList.add('expanded');
+        } else {
+          document.body.classList.remove('expanded');
+        }
+      });
+
+      window.rafiqDesktop.onGadgetData((data) => {
+        if (!data) return;
+        document.getElementById('g-ar').textContent = data.nameAr || '';
+        document.getElementById('g-en').textContent = data.nameEn || '';
+        document.getElementById('g-time').textContent = data.prayerClock || '--:--';
+        document.getElementById('g-countdown').textContent = data.countdown || '--:--:--';
+        const prefix = data.isRamadanActive ? 'رمضان · ' : '';
+        document.getElementById('g-lock').textContent =
+          prefix + 'Lock at ' + (data.lockClock || '--:--');
+      });
+    </script>
+  </body>
+</html>

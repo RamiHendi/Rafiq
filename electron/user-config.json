@@ -1,0 +1,61 @@
+{
+  "location": {
+    "city": "Cairo",
+    "country": "Egypt",
+    "latitude": 30.1295,
+    "longitude": 31.3103,
+    "timezone": "Africa/Cairo",
+    "source": "gps"
+  },
+  "method": "Egyptian",
+  "madhab": "Shafi",
+  "adjustments": {
+    "fajr": 0,
+    "sunrise": 0,
+    "dhuhr": 0,
+    "asr": 0,
+    "maghrib": 0,
+    "isha": 0
+  },
+  "lock": {
+    "enabled": true,
+    "leadMinutes": 10,
+    "enterBrowserFullscreen": true,
+    "coverAllMonitorsWindows": true,
+    "launchAtWindowsStartup": true,
+    "startMinimizedToTray": true,
+    "topCenterGadgetEnabled": true,
+    "preventMuteDuringAzan": true,
+    "smartActivityReminderEnabled": true,
+    "earlyReminderMinutesBeforeLock": 30,
+    "gpuLoadThresholdPercent": 50,
+    "pauseMediaBeforeLockAndAzan": true,
+    "enabledPrayers": {
+      "fajr": true,
+      "dhuhr": true,
+      "asr": true,
+      "maghrib": true,
+      "isha": true
+    }
+  },
+  "audio": {
+    "selectedTrackId": "alafasy-kuwait",
+    "fajrTrackId": "abdul-wali-arkani",
+    "useSeparateFajrAzan": false,
+    "volume": 0.85,
+    "fadeInSeconds": 3,
+    "favoriteTrackIds": [
+      "naqshbandi-egypt"
+    ],
+    "customTrackName": null
+  },
+  "ramadan": {
+    "mode": "auto",
+    "mood": "egypt-levant",
+    "taraweehDelayMinutes": 15,
+    "taraweehReminderEnabled": true,
+    "quranReminderEnabled": true
+  },
+  "timeFormat": "12h",
+  "theme": "dark"
+}

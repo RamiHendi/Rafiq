@@ -1,0 +1,118 @@
+import { Download, Menu, Moon, Sun } from 'lucide-react';
+import { NavSection } from '../types/prayer';
+
+interface TopBarProps {
+  activeSection: NavSection;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onOpenMobileMenu: () => void;
+
+  onDownloadWindowsPackage?: () => void;
+  downloadingWindowsPackage?: boolean;
+}
+
+const SECTION_LABELS: Record<NavSection, string> = {
+  schedule: "Today's Schedule",
+  calendar: 'Hijri Calendar',
+  azkar: 'Morning & Night Azkar',
+  lock: 'Lock Screen',
+  azan: 'Azan Audio',
+  location: 'Location & Method',
+};
+
+const SETTINGS_SECTIONS = new Set<NavSection>(['lock', 'azan', 'location']);
+
+export function TopBar({
+  activeSection,
+  theme,
+  onToggleTheme,
+  onOpenMobileMenu,
+  onDownloadWindowsPackage,
+  downloadingWindowsPackage = false,
+}: TopBarProps) {
+  const isSettingsChild = SETTINGS_SECTIONS.has(activeSection);
+
+  return (
+    <header className="sticky top-0 z-20 h-20 bg-white dark:bg-[#10161D] border-b border-slate-200 dark:border-slate-800/90 px-4 sm:px-8 flex items-center justify-between gap-4">
+
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Open navigation menu"
+          className="lg:hidden p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-md focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png"
+            alt="Rafiq"
+            className="lg:hidden w-10 h-10 rounded-xl object-contain shrink-0"
+          />
+          <span className="text-lg font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap hidden sm:inline">
+            Rafiq
+          </span>
+          <span className="text-base text-slate-300 dark:text-slate-600 hidden sm:inline" aria-hidden="true">
+            /
+          </span>
+          {isSettingsChild && (
+            <>
+              <span className="text-base text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                Settings
+              </span>
+              <span className="text-base text-slate-300 dark:text-slate-600" aria-hidden="true">
+                /
+              </span>
+            </>
+          )}
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">
+            {SECTION_LABELS[activeSection]}
+          </h1>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2.5 shrink-0">
+        {onDownloadWindowsPackage && (
+          <button
+            type="button"
+            disabled={downloadingWindowsPackage}
+            onClick={onDownloadWindowsPackage}
+            className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-[#0F4C4C] hover:bg-[#0C3D3D] dark:bg-[#C8A24E] dark:hover:bg-[#B8923E] text-white dark:text-[#0B0F14] text-sm font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F4C4C]"
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>
+              {downloadingWindowsPackage ? 'Packaging...' : 'Download Windows Package (.zip)'}
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="relative h-10 w-10 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
+        >
+          <Sun
+            aria-hidden="true"
+            data-theme-icon=""
+            className={`w-4 h-4 absolute transition-all duration-300 ease-out ${
+              theme === 'dark'
+                ? 'opacity-100 rotate-0 scale-100'
+                : 'opacity-0 -rotate-90 scale-75 pointer-events-none'
+            }`}
+          />
+          <Moon
+            aria-hidden="true"
+            data-theme-icon=""
+            className={`w-4 h-4 absolute transition-all duration-300 ease-out ${
+              theme === 'dark'
+                ? 'opacity-0 rotate-90 scale-75 pointer-events-none'
+                : 'opacity-100 rotate-0 scale-100'
+            }`}
+          />
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -15,17 +15,6 @@ Pre-configured for:
 3. **To run Rafiq immediately**: Double-click **`run-rafiq.bat`** (or run `npm install && npm start`).
 4. **To build the standalone Windows installer (`release/Rafiq.exe`)**: Double-click **`build-windows.bat`** (or run `npm run build:web && npm run build:win`).
 
-## Automatic GitHub Releases
-
-This repository includes `.github/workflows/release.yml`. Whenever you push a version tag (for example `v2.1.0`), GitHub Actions automatically builds `Rafiq.exe` on Windows and attaches it to a new GitHub Release:
-
-```bash
-git tag v2.1.0
-git push origin v2.1.0
-```
-
-You can also trigger a build manually anytime from the **Actions** tab using **Run workflow**.
-
 ## Resource, Size, Security & Privacy Optimizations
 - **0% GPU Usage**: Disables GPU process & VRAM allocation so games and 3D renders keep 100% GPU performance.
 - **Minimal CPU & RAM**: Adaptive tray sleep timers (10s idle heartbeat), dual-rate hover cursor polling that pauses during PC sleep/lock, smart pre-lock activity sensor gating, and on-demand alert window destruction.

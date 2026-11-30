@@ -1,5 +1,3 @@
-https://drive.google.com/file/d/1m5auG3rcYiL9T5D9aMODst038I_-fDvt/view?usp=drivesdk
-
 # Rafiq
 
 Rafiq is an open-source Windows prayer companion featuring accurate local prayer times, Hijri calendar, Morning & Night Azkar, 48 phrase-synced Azan recordings, fullscreen pre-prayer reminders, and a distraction-free prayer lock screen.

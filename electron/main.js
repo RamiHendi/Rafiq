@@ -85,7 +85,8 @@ let isScreenLocked = false;
 let isQuitting = false;
 let isSystemAsleepOrLocked = false;
 let activityQueryInFlight = false;
-let audioMuteInFlight = false;
+let audioMuteInFlightPromise = null;
+let audioMixerScriptReady = false;
 let savedMainBounds = null;
 let mainWindowUserOpened = false;
 let lockReleaseHideTimer = null;
@@ -585,10 +586,12 @@ const CORE_AUDIO_PS_SOURCE = [
   'using System;',
   'using System.Collections.Generic;',
   'using System.Diagnostics;',
+  'using System.IO;',
   'using System.Runtime.InteropServices;',
-  'namespace RafiqAudioV3 {',
+  'namespace RafiqAudioV4 {',
   '  public class MutedSessionEntry {',
   '    public string Id;',
+  '    public string SessId;',
   '    public float Volume;',
   '  }',
   '  public class SessionActionResult {',
@@ -651,19 +654,27 @@ const CORE_AUDIO_PS_SOURCE = [
   '    [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);',
   '  }',
   '  public static class SessionController {',
-  '    private static bool IsExcluded(uint pid, string sessId, string instId, HashSet<int> excludePids, string excludeExeLower, string excludeProcLower, out string appLabel) {',
+  '    private static bool IsExcluded(uint pid, string sessId, string instId, HashSet<int> excludePids, string excludeExeLower, string excludeExeNoDrive, string excludeProcLower, out string appLabel) {',
   '      appLabel = string.Empty;',
   '      if (pid > 0 && excludePids.Contains((int)pid)) return true;',
+  '      string sessLower = string.IsNullOrEmpty(sessId) ? string.Empty : sessId.ToLowerInvariant();',
+  '      string instLower = string.IsNullOrEmpty(instId) ? string.Empty : instId.ToLowerInvariant();',
   '      if (!string.IsNullOrEmpty(excludeExeLower)) {',
-  '        if (!string.IsNullOrEmpty(sessId) && sessId.ToLowerInvariant().Contains(excludeExeLower)) return true;',
-  '        if (!string.IsNullOrEmpty(instId) && instId.ToLowerInvariant().Contains(excludeExeLower)) return true;',
+  '        if (sessLower.Contains(excludeExeLower) || instLower.Contains(excludeExeLower)) return true;',
   '      }',
+  '      if (!string.IsNullOrEmpty(excludeExeNoDrive)) {',
+  '        if (sessLower.Contains(excludeExeNoDrive) || instLower.Contains(excludeExeNoDrive)) return true;',
+  '      }',
+  '      string rafiqExeSuffix = Path.DirectorySeparatorChar.ToString() + "rafiq.exe";',
+  '      if (sessLower.Contains(rafiqExeSuffix) || instLower.Contains(rafiqExeSuffix)) return true;',
   '      if (pid > 0) {',
   '        try {',
   '          using (Process proc = Process.GetProcessById((int)pid)) {',
   '            string pName = proc.ProcessName ?? string.Empty;',
   '            appLabel = pName;',
-  '            if (!string.IsNullOrEmpty(excludeProcLower) && pName.ToLowerInvariant() == excludeProcLower) return true;',
+  '            string pLower = pName.ToLowerInvariant();',
+  '            if (pLower == "rafiq") return true;',
+  '            if (!string.IsNullOrEmpty(excludeProcLower) && excludeProcLower != "electron" && pLower == excludeProcLower) return true;',
   '            try {',
   '              string exe = proc.MainModule != null ? (proc.MainModule.FileName ?? string.Empty) : string.Empty;',
   '              if (!string.IsNullOrEmpty(excludeExeLower) && exe.ToLowerInvariant() == excludeExeLower) return true;',
@@ -684,20 +695,22 @@ const CORE_AUDIO_PS_SOURCE = [
   '        try { Marshal.ReleaseComObject(dev); } catch {}',
   '      }',
   '    }',
-  '    public static SessionActionResult Run(string mode, int[] excludePidsArr, string excludeExePath, string excludeProcName, string[] targetIdsArr, float[] targetVolumesArr) {',
+  '    public static SessionActionResult Run(string mode, int[] excludePidsArr, string excludeExePath, string excludeProcName, string[] targetIdsArr, string[] targetSessIdsArr, float[] targetVolumesArr) {',
   '      var result = new SessionActionResult { Muted = new MutedSessionEntry[0], Apps = new string[0], RestoredCount = 0 };',
   '      var excludePids = new HashSet<int>(excludePidsArr ?? new int[0]);',
-  '      var restoreMap = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);',
+  '      var restoreByKey = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);',
+  '      var restoreBySess = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);',
   '      if (targetIdsArr != null) {',
   '        for (int k = 0; k < targetIdsArr.Length; k++) {',
+  '          float v = (targetVolumesArr != null && k < targetVolumesArr.Length) ? targetVolumesArr[k] : -1.0f;',
   '          string tid = targetIdsArr[k];',
-  '          if (string.IsNullOrEmpty(tid)) continue;',
-  '          float v = (targetVolumesArr != null && k < targetVolumesArr.Length) ? targetVolumesArr[k] : 1.0f;',
-  '          if (v <= 0.01f || v > 1.0f) v = 1.0f;',
-  '          restoreMap[tid] = v;',
+  '          if (!string.IsNullOrEmpty(tid)) restoreByKey[tid] = v;',
+  '          string sid = (targetSessIdsArr != null && k < targetSessIdsArr.Length) ? targetSessIdsArr[k] : string.Empty;',
+  '          if (!string.IsNullOrEmpty(sid)) restoreBySess[sid] = v;',
   '        }',
   '      }',
   '      string excludeExeLower = (excludeExePath ?? string.Empty).ToLowerInvariant();',
+  '      string excludeExeNoDrive = (excludeExeLower.Length > 2 && excludeExeLower.IndexOf(":") == 1) ? excludeExeLower.Substring(2) : excludeExeLower;',
   '      string excludeProcLower = (excludeProcName ?? string.Empty).ToLowerInvariant();',
   '      var mutedEntries = new List<MutedSessionEntry>();',
   '      var seenMutedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);',
@@ -720,6 +733,8 @@ const CORE_AUDIO_PS_SOURCE = [
   '        }',
   '        IMMDevice defConsole = null;',
   '        if (enumerator.GetDefaultAudioEndpoint(0, 0, out defConsole) == 0 && defConsole != null) AddUniqueDevice(endpointList, seenDevIds, defConsole);',
+  '        IMMDevice defMulti = null;',
+  '        if (enumerator.GetDefaultAudioEndpoint(0, 1, out defMulti) == 0 && defMulti != null) AddUniqueDevice(endpointList, seenDevIds, defMulti);',
   '        IMMDevice defComm = null;',
   '        if (enumerator.GetDefaultAudioEndpoint(0, 2, out defComm) == 0 && defComm != null) AddUniqueDevice(endpointList, seenDevIds, defComm);',
   '        Guid mgrIid = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");',
@@ -753,8 +768,10 @@ const CORE_AUDIO_PS_SOURCE = [
   '                ctl.GetProcessId(out pid);',
   '                string key = !string.IsNullOrEmpty(instId) ? instId : (!string.IsNullOrEmpty(sessId) ? sessId : ((devId ?? "dev") + "|" + pid.ToString() + "|" + i.ToString()));',
   '                if (mode == "restore") {',
-  '                  float savedVol;',
-  '                  if (restoreMap.TryGetValue(key, out savedVol)) {',
+  '                  float savedVol = -1.0f;',
+  '                  bool matched = restoreByKey.TryGetValue(key, out savedVol);',
+  '                  if (!matched && !string.IsNullOrEmpty(sessId)) matched = restoreBySess.TryGetValue(sessId, out savedVol);',
+  '                  if (matched) {',
   '                    if (savedVol > 0.01f && savedVol <= 1.0f) vol.SetMasterVolume(savedVol, ref ctx);',
   '                    if (vol.SetMute(false, ref ctx) == 0) result.RestoredCount++;',
   '                  }',
@@ -762,7 +779,7 @@ const CORE_AUDIO_PS_SOURCE = [
   '                }',
   '                bool isSys = (ctl.IsSystemSoundsSession() == 0);',
   '                string appLabel = string.Empty;',
-  '                bool excluded = (!isSys && IsExcluded(pid, sessId, instId, excludePids, excludeExeLower, excludeProcLower, out appLabel));',
+  '                bool excluded = (!isSys && IsExcluded(pid, sessId, instId, excludePids, excludeExeLower, excludeExeNoDrive, excludeProcLower, out appLabel));',
   '                if (excluded) {',
   '                  if (mode == "mute") {',
   '                    bool selfMuted = false;',
@@ -778,12 +795,19 @@ const CORE_AUDIO_PS_SOURCE = [
   '                vol.GetMute(out isMuted);',
   '                vol.GetMasterVolume(out curVol);',
   '                if (mode == "mute") {',
-  '                  if (!isMuted || curVol > 0.005f) {',
+  '                  if (!isMuted) {',
   '                    int hrMute = vol.SetMute(true, ref ctx);',
-  '                    int hrVol = vol.SetMasterVolume(0.0f, ref ctx);',
-  '                    if ((hrMute == 0 || hrVol == 0) && seenMutedKeys.Add(key)) {',
-  '                      mutedEntries.Add(new MutedSessionEntry { Id = key, Volume = (curVol > 0.01f ? curVol : 1.0f) });',
-  '                      if (!isSys && !string.IsNullOrEmpty(appLabel) && seenApps.Add(appLabel)) appNames.Add(appLabel);',
+  '                    if (hrMute == 0) {',
+  '                      if (seenMutedKeys.Add(key)) {',
+  '                        mutedEntries.Add(new MutedSessionEntry { Id = key, SessId = sessId ?? string.Empty, Volume = -1.0f });',
+  '                        if (!isSys && !string.IsNullOrEmpty(appLabel) && seenApps.Add(appLabel)) appNames.Add(appLabel);',
+  '                      }',
+  '                    } else {',
+  '                      int hrVol = vol.SetMasterVolume(0.0f, ref ctx);',
+  '                      if (hrVol == 0 && seenMutedKeys.Add(key)) {',
+  '                        mutedEntries.Add(new MutedSessionEntry { Id = key, SessId = sessId ?? string.Empty, Volume = (curVol > 0.01f ? curVol : 1.0f) });',
+  '                        if (!isSys && !string.IsNullOrEmpty(appLabel) && seenApps.Add(appLabel)) appNames.Add(appLabel);',
+  '                      }',
   '                    }',
   '                  }',
   '                }',
@@ -812,7 +836,14 @@ const CORE_AUDIO_PS_SOURCE = [
   "'@",
   'if ($cfg.mode -eq "prewarm") {',
   '  if ($dllPath -and -not (Test-Path -LiteralPath $dllPath)) {',
-  '    Add-Type -TypeDefinition $cs -Language CSharp -OutputAssembly $dllPath',
+  '    $tmpDll = $dllPath + ".tmp." + $PID + ".dll"',
+  '    try {',
+  '      Add-Type -TypeDefinition $cs -Language CSharp -OutputAssembly $tmpDll',
+  '      if ((Test-Path -LiteralPath $tmpDll) -and -not (Test-Path -LiteralPath $dllPath)) {',
+  '        Move-Item -LiteralPath $tmpDll -Destination $dllPath -Force',
+  '      }',
+  '    } catch {}',
+  '    if (Test-Path -LiteralPath $tmpDll) { Remove-Item -LiteralPath $tmpDll -Force }',
   '  }',
   '  [PSCustomObject]@{ muted = @(); apps = @(); restoredCount = 0 } | ConvertTo-Json -Compress',
   '  exit 0',
@@ -826,20 +857,78 @@ const CORE_AUDIO_PS_SOURCE = [
   '}',
   '$exPids = [int[]]@(); if ($cfg.excludePids) { $exPids = [int[]]@($cfg.excludePids) }',
   '$tIds = [string[]]@(); if ($cfg.sessionIds) { $tIds = [string[]]@($cfg.sessionIds) }',
+  '$tSids = [string[]]@(); if ($cfg.sessionSessIds) { $tSids = [string[]]@($cfg.sessionSessIds) }',
   '$tVols = [float[]]@(); if ($cfg.sessionVolumes) { $tVols = [float[]]@($cfg.sessionVolumes) }',
-  '$res = [RafiqAudioV3.SessionController]::Run([string]$cfg.mode, $exPids, [string]$cfg.excludeExePath, [string]$cfg.excludeProcName, $tIds, $tVols)',
-  '$mutedOut = @(); foreach ($m in $res.Muted) { $mutedOut += [PSCustomObject]@{ id = [string]$m.Id; volume = [double]$m.Volume } }',
+  '$res = [RafiqAudioV4.SessionController]::Run([string]$cfg.mode, $exPids, [string]$cfg.excludeExePath, [string]$cfg.excludeProcName, $tIds, $tSids, $tVols)',
+  '$mutedOut = @(); foreach ($m in $res.Muted) { $mutedOut += [PSCustomObject]@{ id = [string]$m.Id; sessId = [string]$m.SessId; volume = [double]$m.Volume } }',
   '[PSCustomObject]@{ muted = @($mutedOut); apps = @($res.Apps); restoredCount = [int]$res.RestoredCount } | ConvertTo-Json -Compress -Depth 4',
-].join('\n');
-
-const CORE_AUDIO_PS_ENCODED = Buffer.from(CORE_AUDIO_PS_SOURCE, 'utf16le').toString('base64');
+].join('\r\n');
 
 function getCoreAudioDllPath() {
   try {
-    return path.join(app.getPath('userData'), 'RafiqAudioV3.dll');
+    return path.join(app.getPath('userData'), 'RafiqAudioV4.dll');
   } catch (_) {
     return '';
   }
+}
+
+function getCoreAudioScriptPath() {
+  try {
+    return path.join(app.getPath('userData'), 'rafiq-audio-mixer-v4.ps1');
+  } catch (_) {
+    return '';
+  }
+}
+
+function getMutedSessionsStatePath() {
+  try {
+    return path.join(app.getPath('userData'), 'rafiq-muted-sessions.json');
+  } catch (_) {
+    return '';
+  }
+}
+
+function ensureAudioMixerScriptFile() {
+  const scriptPath = getCoreAudioScriptPath();
+  if (!scriptPath) return '';
+  if (audioMixerScriptReady) {
+    try {
+      if (fs.existsSync(scriptPath)) return scriptPath;
+    } catch (_) {}
+  }
+  try {
+    fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+    fs.writeFileSync(scriptPath, CORE_AUDIO_PS_SOURCE, 'utf8');
+    audioMixerScriptReady = true;
+    return scriptPath;
+  } catch (_) {
+    return '';
+  }
+}
+
+function persistMutedSessionsState() {
+  const statePath = getMutedSessionsStatePath();
+  if (!statePath) return;
+  try {
+    if (mutedAudioSessions.size === 0) {
+      if (fs.existsSync(statePath)) fs.unlinkSync(statePath);
+      return;
+    }
+    const entries = Array.from(mutedAudioSessions.entries()).map(([id, info]) => ({
+      id,
+      sessId: info.sessId || '',
+      volume: typeof info.volume === 'number' ? info.volume : -1,
+    }));
+    fs.writeFileSync(statePath, JSON.stringify(entries), 'utf8');
+  } catch (_) {}
+}
+
+function clearPersistedMutedSessionsState() {
+  const statePath = getMutedSessionsStatePath();
+  if (!statePath) return;
+  try {
+    if (fs.existsSync(statePath)) fs.unlinkSync(statePath);
+  } catch (_) {}
 }
 
 function getRafiqProcessIdentity() {
@@ -878,9 +967,10 @@ function parseCoreAudioOutput(stdout) {
         if (!item || typeof item !== 'object') return null;
         const id = String(item.id || '').trim();
         if (!id) return null;
+        const sessId = String(item.sessId || '').trim();
         const volNum = Number(item.volume);
-        const volume = Number.isFinite(volNum) && volNum > 0.01 && volNum <= 1 ? volNum : 1;
-        return { id, volume };
+        const volume = Number.isFinite(volNum) && volNum > 0.01 && volNum <= 1 ? volNum : -1;
+        return { id, sessId, volume };
       })
       .filter(Boolean);
     const apps = Array.isArray(parsed.apps)
@@ -903,6 +993,11 @@ function runWindowsCoreAudioAction(payload, sync = false, timeoutOverride) {
     const empty = { muted: [], apps: [], restoredCount: 0 };
     return sync ? empty : Promise.resolve(empty);
   }
+  const scriptPath = ensureAudioMixerScriptFile();
+  if (!scriptPath) {
+    const empty = { muted: [], apps: [], restoredCount: 0 };
+    return sync ? empty : Promise.resolve(empty);
+  }
   const args = [
     '-NoProfile',
     '-NonInteractive',
@@ -910,12 +1005,12 @@ function runWindowsCoreAudioAction(payload, sync = false, timeoutOverride) {
     'Bypass',
     '-WindowStyle',
     'Hidden',
-    '-EncodedCommand',
-    CORE_AUDIO_PS_ENCODED,
+    '-File',
+    scriptPath,
   ];
   const dllPath = getCoreAudioDllPath();
   const opts = {
-    timeout: timeoutOverride || (sync ? 5000 : 15000),
+    timeout: timeoutOverride || (sync ? 6000 : 15000),
     windowsHide: true,
     env: Object.assign({}, process.env, {
       RAFIQ_AUDIO_ARGS: JSON.stringify(payload),
@@ -943,6 +1038,7 @@ function runWindowsCoreAudioAction(payload, sync = false, timeoutOverride) {
 
 function prewarmCoreAudioDll() {
   if (process.platform !== 'win32') return;
+  ensureAudioMixerScriptFile();
   const dllPath = getCoreAudioDllPath();
   if (!dllPath) return;
   try {
@@ -957,21 +1053,38 @@ function restoreSessionsNow(entries, sync = false) {
     return sync ? empty : Promise.resolve(empty);
   }
   const sessionIds = entries.map((e) => e.id);
-  const sessionVolumes = entries.map((e) => e.volume);
+  const sessionSessIds = entries.map((e) => e.sessId || '');
+  const sessionVolumes = entries.map((e) => (typeof e.volume === 'number' ? e.volume : -1));
   return runWindowsCoreAudioAction(
-    { mode: 'restore', sessionIds, sessionVolumes },
+    { mode: 'restore', sessionIds, sessionSessIds, sessionVolumes },
     sync
   );
 }
 
-async function muteOtherWindowsAudioSessions(expectedEpoch) {
-  if (process.platform !== 'win32') return { mutedCount: 0, mutedApps: [] };
-  if (audioMuteInFlight) return { mutedCount: 0, mutedApps: [] };
-  audioMuteInFlight = true;
+function recoverPersistedMutedSessions() {
+  if (process.platform !== 'win32') return;
+  const statePath = getMutedSessionsStatePath();
+  if (!statePath) return;
   try {
+    if (!fs.existsSync(statePath)) return;
+    const raw = fs.readFileSync(statePath, 'utf8');
+    clearPersistedMutedSessionsState();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      restoreSessionsNow(parsed, false).catch(() => {});
+    }
+  } catch (_) {
+    clearPersistedMutedSessionsState();
+  }
+}
+
+function muteOtherWindowsAudioSessions(expectedEpoch) {
+  if (process.platform !== 'win32') return Promise.resolve({ mutedCount: 0, mutedApps: [] });
+  if (audioMuteInFlightPromise) return audioMuteInFlightPromise;
+  const task = (async () => {
     const identity = getRafiqProcessIdentity();
     const res = await runWindowsCoreAudioAction(
-      Object.assign({ mode: 'mute', sessionIds: [], sessionVolumes: [] }, identity),
+      Object.assign({ mode: 'mute', sessionIds: [], sessionSessIds: [], sessionVolumes: [] }, identity),
       false
     );
     if (res.muted.length > 0) {
@@ -981,30 +1094,54 @@ async function muteOtherWindowsAudioSessions(expectedEpoch) {
       }
       for (const entry of res.muted) {
         if (!mutedAudioSessions.has(entry.id)) {
-          mutedAudioSessions.set(entry.id, entry.volume);
+          mutedAudioSessions.set(entry.id, { sessId: entry.sessId || '', volume: entry.volume });
         }
       }
+      persistMutedSessionsState();
     }
     return {
       mutedCount: res.muted.length,
       mutedApps: res.apps,
     };
-  } finally {
-    audioMuteInFlight = false;
-  }
+  })().finally(() => {
+    if (audioMuteInFlightPromise === task) {
+      audioMuteInFlightPromise = null;
+    }
+  });
+  audioMuteInFlightPromise = task;
+  return task;
 }
 
 function restoreMutedWindowsAudioSessions(sync = false) {
-  if (mutedAudioSessions.size === 0) {
-    const empty = { muted: [], apps: [], restoredCount: 0 };
-    return sync ? empty : Promise.resolve(empty);
+  if (sync) {
+    if (mutedAudioSessions.size === 0) {
+      clearPersistedMutedSessionsState();
+      return { muted: [], apps: [], restoredCount: 0 };
+    }
+    const entriesToRestore = Array.from(mutedAudioSessions.entries()).map(([id, info]) => ({
+      id,
+      sessId: info.sessId || '',
+      volume: typeof info.volume === 'number' ? info.volume : -1,
+    }));
+    mutedAudioSessions.clear();
+    clearPersistedMutedSessionsState();
+    return restoreSessionsNow(entriesToRestore, true);
   }
-  const entriesToRestore = Array.from(mutedAudioSessions.entries()).map(([id, volume]) => ({
-    id,
-    volume,
-  }));
-  mutedAudioSessions.clear();
-  return restoreSessionsNow(entriesToRestore, sync);
+  const waitPending = audioMuteInFlightPromise ? audioMuteInFlightPromise.catch(() => {}) : Promise.resolve();
+  return waitPending.then(() => {
+    if (mutedAudioSessions.size === 0) {
+      clearPersistedMutedSessionsState();
+      return { muted: [], apps: [], restoredCount: 0 };
+    }
+    const entriesToRestore = Array.from(mutedAudioSessions.entries()).map(([id, info]) => ({
+      id,
+      sessId: info.sessId || '',
+      volume: typeof info.volume === 'number' ? info.volume : -1,
+    }));
+    mutedAudioSessions.clear();
+    clearPersistedMutedSessionsState();
+    return restoreSessionsNow(entriesToRestore, false);
+  });
 }
 
 function normalizeSemver(raw) {
@@ -1030,7 +1167,7 @@ function compareSemverStrings(latestRaw, currentRaw) {
 }
 
 function checkGitHubUpdatesFromMain(repoOverride) {
-  const currentVersion = normalizeSemver(app.getVersion() || PACKAGE_META.version || '2.2.0');
+  const currentVersion = normalizeSemver(app.getVersion() || PACKAGE_META.version || '2.2.1');
   const candidate = String(repoOverride || CONFIGURED_GITHUB_REPO || '').trim();
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(candidate)) {
     return Promise.resolve({ ok: false, currentVersion, hasUpdate: false, githubRepo: '' });
@@ -1600,7 +1737,7 @@ function engageWindowsFullscreenLock() {
   if (pauseMediaBeforeLockAndAzan) {
     pauseActiveWindowsMedia().catch(() => {});
     muteOtherWindowsAudioSessions(activeEpoch).catch(() => {});
-    [1200, 3500].forEach((delayMs) => {
+    [800, 2500].forEach((delayMs) => {
       const t = setTimeout(() => {
         if (isScreenLocked && pauseMediaBeforeLockAndAzan && lockAudioEpoch === activeEpoch) {
           muteOtherWindowsAudioSessions(activeEpoch).catch(() => {});
@@ -1614,7 +1751,7 @@ function engageWindowsFullscreenLock() {
       } else {
         clearAudioLockTimers();
       }
-    }, 4000);
+    }, 3500);
   }
 
   if (gadgetWindow && !gadgetWindow.isDestroyed()) {
@@ -2017,15 +2154,15 @@ app.whenReady().then(async () => {
     return INITIAL_SETTINGS;
   });
   ipcMain.handle('rafiq:get-app-info', (evt) => {
-    if (!isMainSender(evt)) return { version: '2.2.0', githubRepo: '' };
+    if (!isMainSender(evt)) return { version: '2.2.1', githubRepo: '' };
     return {
-      version: normalizeSemver(app.getVersion() || PACKAGE_META.version || '2.2.0'),
+      version: normalizeSemver(app.getVersion() || PACKAGE_META.version || '2.2.1'),
       githubRepo: CONFIGURED_GITHUB_REPO,
     };
   });
   ipcMain.handle('rafiq:check-for-updates', (evt, repoOverride) => {
     if (!isMainSender(evt)) {
-      return { ok: false, currentVersion: '2.2.0', hasUpdate: false };
+      return { ok: false, currentVersion: '2.2.1', hasUpdate: false };
     }
     return checkGitHubUpdatesFromMain(repoOverride);
   });
@@ -2172,7 +2309,10 @@ app.whenReady().then(async () => {
   createMainWindow();
   createTray();
   createTopCenterGadget();
-  setTimeout(() => prewarmCoreAudioDll(), 3500);
+  setTimeout(() => {
+    prewarmCoreAudioDll();
+    recoverPersistedMutedSessions();
+  }, 2500);
 
   screen.on('display-metrics-changed', () => {
     centerGadgetWindow();

@@ -354,7 +354,7 @@ export function LockConfigView({
                   Auto-Pause Media &amp; Mute Games / Other Apps During Lock &amp; Azan
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Pauses active videos and music (YouTube, Chrome, Edge, VLC, Spotify) and automatically mutes PC games, Discord, browsers, and system sounds via Windows Core Audio while locked so only the Azan plays cleanly — then unmutes everything on unlock.
+                  Pauses active videos and music (YouTube, Chrome, Edge, VLC, Spotify) and uses the Windows Volume Mixer to mute all running apps (games, Discord, browsers, and system sounds) except Rafiq while locked so only the Azan plays cleanly — then unmutes them on unlock.
                 </p>
               </div>
             </div>

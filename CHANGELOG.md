@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-01
+
+### Fixed
+- **Windows Volume Mixer Muting During `Lock Screen` (Games & All Other Running Apps)**: Fixed the root cause where the Windows Core Audio helper exceeded Windows' 32,767-character command-line limit when launched via `-EncodedCommand`, causing fullscreen game audio to keep playing during `Lock Screen`. Rewrote the audio controller to run from a cached PowerShell script file (`rafiq-audio-mixer-v4.ps1`) and pre-compiled helper DLL (`RafiqAudioV4.dll`), muting every running app in the Windows Volume Mixer (games, browsers, Discord, media players, and System Sounds) across all active output devices while strictly excluding `Rafiq` (including NT device-path matching for Chromium's Audio Service process), preserving each app's volume slider and user-muted state, adding crash-recovery restore persistence, and unmuting all Rafiq-muted apps cleanly upon unlock.
+
 ## [2.2.0] - 2026-12-01
 
 ### Added
@@ -66,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 يتبع هذا الملف تنسيق [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ونظام الترقيم الدلالي [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.2.1] - 2026-12-01
+
+### إصلاحات (Fixed)
+- **كتم صوت الألعاب وجميع التطبيقات عبر Windows Volume Mixer أثناء `Lock Screen`**: إصلاح السبب الجذري لاستمرار صوت الألعاب أثناء `Lock Screen`، حيث كان سكريبت Windows Core Audio يتجاوز الحد الأقصى لطول سطر الأوامر في Windows (32,767 حرفاً) عند تشغيله عبر `-EncodedCommand`. تمت إعادة بناء وحدة التحكم الصوتي لتعمل من ملف PowerShell مخزّن محلياً (`rafiq-audio-mixer-v4.ps1`) مع مكتبة مساعدة مُجمّعة مسبقاً (`RafiqAudioV4.dll`)، بحيث تقوم بكتم جميع التطبيقات العاملة في Windows Volume Mixer (الألعاب، المتصفحات، Discord، مشغلات الوسائط، وأصوات النظام) عبر جميع مخارج الصوت النشطة مع استثناء `Rafiq` فقط (بما في ذلك مطابقة مسار NT لعملية الصوت الداخلية)، مع الحفاظ على مستوى صوت كل تطبيق وحالة التطبيقات المكتومة مسبقاً من المستخدم، وإضافة استعادة تلقائية في حال الإغلاق المفاجئ، ثم إلغاء كتم جميع التطبيقات التي كتمها Rafiq فور الخروج من القفل.
 
 ## [2.2.0] - 2026-12-01
 

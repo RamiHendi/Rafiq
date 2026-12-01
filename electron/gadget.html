@@ -83,19 +83,22 @@
 
       .card {
         width: 428px;
-        padding: 10px 14px;
         border-radius: 14px;
         background: linear-gradient(135deg, rgba(11, 18, 26, 0.96) 0%, rgba(14, 30, 34, 0.96) 100%);
         border: 1px solid rgba(200, 162, 78, 0.42);
-        box-shadow: 0 6px 14px rgba(2, 6, 12, 0.28);
+        box-shadow: 0 8px 22px rgba(2, 6, 12, 0.36);
         color: #f8fafc;
+        overflow: hidden;
+      }
+      .card:hover {
+        border-color: rgba(226, 194, 117, 0.58);
+      }
+      .card-top {
+        padding: 10px 14px;
         display: flex;
         align-items: center;
         gap: 12px;
         cursor: pointer;
-      }
-      .card:hover {
-        border-color: rgba(226, 194, 117, 0.58);
       }
       .brand-icon {
         width: 30px;
@@ -156,6 +159,89 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .alert-ext {
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        padding: 11px 14px 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.22);
+        background: rgba(2, 6, 12, 0.45);
+      }
+      body.has-alert .alert-ext {
+        display: flex;
+      }
+      .alert-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .alert-meta {
+        min-width: 0;
+      }
+      .alert-cat {
+        font-size: 12px;
+        font-weight: 700;
+        color: #e2c275;
+        line-height: 1.25;
+      }
+      .alert-app {
+        font-size: 11px;
+        color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+      }
+      .alert-close {
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .alert-close:hover {
+        background: rgba(148, 163, 184, 0.16);
+        color: #ffffff;
+      }
+      .alert-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .alert-en {
+        font-size: 12px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+      .alert-ar {
+        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 17px;
+        font-weight: 700;
+        color: #e2c275;
+        line-height: 1;
+      }
+      .alert-msg-ar {
+        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 14px;
+        color: #e2e8f0;
+        direction: rtl;
+        text-align: right;
+        line-height: 1.45;
+      }
+      .alert-foot {
+        font-size: 11px;
+        color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     </style>
   </head>
   <body>
@@ -163,33 +249,63 @@
       <div class="edge-lip"></div>
 
       <div class="card-shell">
-        <div id="gadget-card" class="card">
-          <img
-            id="g-icon"
-            class="brand-icon"
-            src="../assets/icon.png"
-            alt="Rafiq"
-          />
+        <div class="card">
+          <div id="gadget-card" class="card-top">
+            <img
+              id="g-icon"
+              class="brand-icon"
+              src="../assets/icon.png"
+              alt="Rafiq"
+            />
 
-          <div class="prayer-col">
-            <span id="g-ar" class="arabic">المغرب</span>
-            <span id="g-en" class="name">Maghrib</span>
-            <span id="g-time" class="clock">--:--</span>
+            <div class="prayer-col">
+              <span id="g-ar" class="arabic">المغرب</span>
+              <span id="g-en" class="name">Maghrib</span>
+              <span id="g-time" class="clock">--:--</span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="meta-col">
+              <div id="g-countdown" class="countdown">--:--:--</div>
+              <div id="g-lock" class="lock-hint">Lock --:--</div>
+            </div>
           </div>
 
-          <div class="divider"></div>
-
-          <div class="meta-col">
-            <div id="g-countdown" class="countdown">--:--:--</div>
-            <div id="g-lock" class="lock-hint">Lock --:--</div>
+          <div id="g-alert-ext" class="alert-ext">
+            <div class="alert-head">
+              <div class="alert-meta">
+                <div id="a-cat" class="alert-cat">Fullscreen Game Detected</div>
+                <div id="a-app" class="alert-app">Active PC Workload</div>
+              </div>
+              <button id="a-close" class="alert-close" type="button" title="Dismiss">&times;</button>
+            </div>
+            <div class="alert-row">
+              <span id="a-en" class="alert-en">Screen lock in 30 min</span>
+              <span id="a-ar" class="alert-ar">صلاة المغرب</span>
+            </div>
+            <div id="a-msg-ar" class="alert-msg-ar">تنبيه مبكر: سيبدأ القفل التلقائي للشاشة خلال 30 دقيقة</div>
+            <div id="a-foot" class="alert-foot">Active video/audio pauses automatically right before lock &amp; Azan</div>
           </div>
         </div>
       </div>
     </div>
 
     <script>
+      const ALERT_LABELS = {
+        game: 'Fullscreen Game Detected',
+        movie: 'Fullscreen Movie / Video Detected',
+        render: '3D / Video Render Detected',
+      };
+
       document.getElementById('gadget-card').addEventListener('click', () => {
         window.rafiqDesktop.openMainWindow();
+      });
+
+      document.getElementById('a-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.body.classList.remove('has-alert');
+        window.rafiqDesktop.hideFloatingAlert();
       });
 
       window.rafiqDesktop.onGadgetOrigin((origin) => {
@@ -216,6 +332,37 @@
         const prefix = data.isRamadanActive ? 'رمضان · ' : '';
         document.getElementById('g-lock').textContent =
           prefix + 'Lock at ' + (data.lockClock || '--:--');
+      });
+
+      window.rafiqDesktop.onGadgetAlert((data) => {
+        if (!data) {
+          document.body.classList.remove('has-alert');
+          return;
+        }
+        document.getElementById('a-cat').textContent =
+          ALERT_LABELS[data.activityCategory] || 'Fullscreen Activity Detected';
+        const gpu = data.gpuLoadPct > 0 ? ' · GPU ' + Math.round(data.gpuLoadPct) + '%' : '';
+        document.getElementById('a-app').textContent = (data.appName || 'Active App') + gpu;
+        const isFinalReminder = data.minutesUntilLock <= 10;
+        document.getElementById('a-en').textContent =
+          (isFinalReminder ? 'Final reminder: ' : '') +
+          'Screen lock in ' +
+          data.minutesUntilLock +
+          ' min · ' +
+          (data.prayerNameEn || '');
+        document.getElementById('a-ar').textContent = 'صلاة ' + (data.prayerNameAr || '');
+        document.getElementById('a-msg-ar').textContent = isFinalReminder
+          ? 'تنبيه أخير: سيبدأ القفل التلقائي للشاشة خلال ' +
+            data.minutesUntilLock +
+            ' دقائق · احفظ عملك أو لعبتك الآن'
+          : 'تنبيه مبكر: سيبدأ القفل التلقائي للشاشة خلال ' +
+            data.minutesUntilLock +
+            ' دقيقة · احفظ عملك أو لعبتك';
+        document.getElementById('a-foot').textContent = data.pauseMediaEnabled
+          ? 'Active video/audio pauses automatically right before lock & Azan'
+          : 'Save your progress before automatic prayer lock begins';
+        document.body.classList.add('has-alert');
+        document.body.classList.add('expanded');
       });
     </script>
   </body>

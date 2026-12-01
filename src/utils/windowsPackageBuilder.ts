@@ -10,6 +10,7 @@ export interface WindowsPackageFiles {
   'electron/preload.js': string;
   'electron/gadget.html': string;
   'electron/alert.html': string;
+  'electron/checkin.html': string;
   'electron/user-config.json': string;
   'run-rafiq.bat': string;
   'build-windows.bat': string;
@@ -27,6 +28,7 @@ export function generateWindowsElectronFiles(_settings: AppSettings): WindowsPac
     'electron/preload.js': '',
     'electron/gadget.html': '',
     'electron/alert.html': '',
+    'electron/checkin.html': '',
     'electron/user-config.json': '',
     'run-rafiq.bat': '',
     'build-windows.bat': '',

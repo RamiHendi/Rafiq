@@ -6,6 +6,7 @@ import {
   getUpcomingHolidaysForCountry,
   HIJRI_MONTHS,
   HijriCalendarDay,
+  resolveCanonicalCountry,
 } from '../data/hijriCalendarData';
 import { AppSettings } from '../types/prayer';
 import { computeDailySchedule, formatPrayerClock } from '../utils/prayerEngine';
@@ -34,14 +35,50 @@ export function HijriCalendarView({
   const [viewMonth, setViewMonth] = useState<number>(todayHijri.month);
   const [selectedDayNum, setSelectedDayNum] = useState<number>(todayHijri.day);
 
+  const resolvedCountry = useMemo(
+    () =>
+      resolveCanonicalCountry(settings.location.country, settings.location.timezone, {
+        latitude: settings.location.latitude,
+        longitude: settings.location.longitude,
+      }),
+    [
+      settings.location.country,
+      settings.location.timezone,
+      settings.location.latitude,
+      settings.location.longitude,
+    ]
+  );
+
   const monthDays = useMemo(
-    () => buildHijriMonthDays(viewYear, viewMonth, settings.location.country, now),
-    [viewYear, viewMonth, settings.location.country, now]
+    () =>
+      buildHijriMonthDays(viewYear, viewMonth, resolvedCountry, now, settings.location.timezone, {
+        latitude: settings.location.latitude,
+        longitude: settings.location.longitude,
+      }),
+    [
+      viewYear,
+      viewMonth,
+      resolvedCountry,
+      now,
+      settings.location.timezone,
+      settings.location.latitude,
+      settings.location.longitude,
+    ]
   );
 
   const upcomingHolidays = useMemo(
-    () => getUpcomingHolidaysForCountry(now, settings.location.country, 12),
-    [now, settings.location.country]
+    () =>
+      getUpcomingHolidaysForCountry(now, resolvedCountry, 12, settings.location.timezone, {
+        latitude: settings.location.latitude,
+        longitude: settings.location.longitude,
+      }),
+    [
+      now,
+      resolvedCountry,
+      settings.location.timezone,
+      settings.location.latitude,
+      settings.location.longitude,
+    ]
   );
 
   const currentMonthMeta =
@@ -103,7 +140,7 @@ export function HijriCalendarView({
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span>Umm al-Qura Hijri Calendar</span>
               <span aria-hidden="true">·</span>
-              <span>Vacations tailored for {settings.location.country}</span>
+              <span>Vacations tailored for {resolvedCountry}</span>
               <span aria-hidden="true">·</span>
               <span>{monthGregorianSpan}</span>
             </div>
@@ -299,7 +336,7 @@ export function HijriCalendarView({
               {selectedDay.holidays.length > 0 && (
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    Occasions &amp; Vacations ({settings.location.country})
+                    Occasions &amp; Vacations ({resolvedCountry})
                   </p>
                   {selectedDay.holidays.map((h) => (
                     <div key={h.id} className="space-y-1">
@@ -366,7 +403,7 @@ export function HijriCalendarView({
             <CalendarDays className="w-4 h-4 text-[#0F4C4C] dark:text-[#C8A24E]" />
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                Upcoming Holidays &amp; Official Vacations · {settings.location.country}
+                Upcoming Holidays &amp; Official Vacations · {resolvedCountry}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Automatically customized from your selected location
@@ -425,7 +462,7 @@ export function HijriCalendarView({
                       }
                     >
                       {entry.holiday.isOfficialVacation
-                        ? `Official Vacation (${entry.holiday.category === 'national' ? settings.location.country : 'Islamic'})`
+                        ? `Official Vacation (${entry.holiday.category === 'national' ? resolvedCountry : 'Islamic'})`
                         : 'Islamic Observance'}
                     </span>
                   </td>

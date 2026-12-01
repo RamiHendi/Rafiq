@@ -136,7 +136,7 @@ export const RAMADAN_MOODS: Record<RamadanMoodId, RamadanCommunityMood> = {
 };
 
 export function resolveCommunityRamadanMood(country: string): RamadanCommunityMood {
-  const c = country.toLowerCase();
+  const c = resolveCanonicalCountry(country).toLowerCase();
   if (
     c.includes('egypt') ||
     c.includes('palestine') ||
@@ -411,12 +411,212 @@ const MUSLIM_MAJORITY_COUNTRIES = new Set([
   'Tunisia',
   'Libya',
   'Sudan',
+  'Yemen',
   'Turkey',
   'Malaysia',
   'Indonesia',
   'Pakistan',
   'Bangladesh',
 ]);
+
+const PLACEHOLDER_COUNTRIES = new Set([
+  '',
+  'detected location',
+  'manual coordinates',
+  'current location',
+  'custom location',
+  'unknown',
+  'n/a',
+]);
+
+const COUNTRY_ALIAS_RULES: { canonical: string; exact: string[]; includes?: string[] }[] = [
+  { canonical: 'Egypt', exact: ['eg', 'egy', 'egypt', 'مصر'], includes: ['egypt', 'مصر'] },
+  { canonical: 'Saudi Arabia', exact: ['sa', 'sau', 'ksa', 'saudi arabia', 'السعودية'], includes: ['saudi', 'السعودية'] },
+  { canonical: 'United Arab Emirates', exact: ['ae', 'are', 'uae', 'الإمارات'], includes: ['united arab emirates', 'emirates', 'الإمارات'] },
+  { canonical: 'Qatar', exact: ['qa', 'qat', 'qatar', 'قطر'], includes: ['qatar', 'قطر'] },
+  { canonical: 'Kuwait', exact: ['kw', 'kwt', 'kuwait', 'الكويت'], includes: ['kuwait', 'الكويت'] },
+  { canonical: 'Oman', exact: ['om', 'omn', 'oman', 'عمان', 'عُمان'], includes: ['oman', 'سلطنة عمان'] },
+  { canonical: 'Bahrain', exact: ['bh', 'bhr', 'bahrain', 'البحرين'], includes: ['bahrain', 'البحرين'] },
+  { canonical: 'Jordan', exact: ['jo', 'jor', 'jordan', 'الأردن'], includes: ['jordan', 'الأردن'] },
+  { canonical: 'Palestine', exact: ['ps', 'pse', 'palestine', 'فلسطين'], includes: ['palestin', 'فلسطين'] },
+  { canonical: 'Lebanon', exact: ['lb', 'lbn', 'lebanon', 'لبنان'], includes: ['lebanon', 'لبنان'] },
+  { canonical: 'Syria', exact: ['sy', 'syr', 'syria', 'سوريا', 'سورية'], includes: ['syria', 'سوريا', 'سورية'] },
+  { canonical: 'Iraq', exact: ['iq', 'irq', 'iraq', 'العراق'], includes: ['iraq', 'العراق'] },
+  { canonical: 'Morocco', exact: ['ma', 'mar', 'morocco', 'المغرب'], includes: ['morocco', 'المغرب'] },
+  { canonical: 'Algeria', exact: ['dz', 'dza', 'algeria', 'الجزائر'], includes: ['algeria', 'الجزائر'] },
+  { canonical: 'Tunisia', exact: ['tn', 'tun', 'tunisia', 'تونس'], includes: ['tunisia', 'تونس'] },
+  { canonical: 'Libya', exact: ['ly', 'lby', 'libya', 'ليبيا'], includes: ['libya', 'ليبيا'] },
+  { canonical: 'Sudan', exact: ['sd', 'sdn', 'sudan', 'السودان'], includes: ['sudan', 'السودان'] },
+  { canonical: 'Yemen', exact: ['ye', 'yem', 'yemen', 'اليمن'], includes: ['yemen', 'اليمن'] },
+  { canonical: 'Turkey', exact: ['tr', 'tur', 'turkey', 'türkiye', 'turkiye', 'تركيا'], includes: ['turkey', 'türkiye', 'turkiye', 'تركيا'] },
+  { canonical: 'Malaysia', exact: ['my', 'mys', 'malaysia', 'ماليزيا'], includes: ['malaysia', 'ماليزيا'] },
+  { canonical: 'Indonesia', exact: ['id', 'idn', 'indonesia', 'إندونيسيا'], includes: ['indonesia', 'إندونيسيا'] },
+  { canonical: 'Pakistan', exact: ['pk', 'pak', 'pakistan', 'باكستان'], includes: ['pakistan', 'باكستان'] },
+  { canonical: 'Bangladesh', exact: ['bd', 'bgd', 'bangladesh', 'بنغلاديش'], includes: ['bangladesh', 'بنغلاديش'] },
+  { canonical: 'United Kingdom', exact: ['gb', 'uk', 'united kingdom', 'great britain', 'england'], includes: ['united kingdom', 'great britain'] },
+  { canonical: 'United States', exact: ['us', 'usa', 'united states', 'united states of america'], includes: ['united states'] },
+  { canonical: 'Canada', exact: ['ca', 'can', 'canada'], includes: ['canada'] },
+  { canonical: 'Australia', exact: ['au', 'aus', 'australia'], includes: ['australia'] },
+  { canonical: 'France', exact: ['fr', 'fra', 'france'], includes: ['france'] },
+  { canonical: 'Germany', exact: ['de', 'deu', 'germany'], includes: ['germany'] },
+  { canonical: 'Netherlands', exact: ['nl', 'nld', 'netherlands'], includes: ['netherlands'] },
+  { canonical: 'Belgium', exact: ['be', 'bel', 'belgium'], includes: ['belgium'] },
+  { canonical: 'Spain', exact: ['es', 'esp', 'spain'], includes: ['spain'] },
+  { canonical: 'Sweden', exact: ['se', 'swe', 'sweden'], includes: ['sweden'] },
+  { canonical: 'India', exact: ['in', 'ind', 'india'], includes: ['india'] },
+  { canonical: 'Singapore', exact: ['sg', 'sgp', 'singapore'], includes: ['singapore'] },
+];
+
+const TIMEZONE_TO_COUNTRY: Record<string, string> = {
+  'africa/cairo': 'Egypt',
+  egypt: 'Egypt',
+  'asia/riyadh': 'Saudi Arabia',
+  'asia/dubai': 'United Arab Emirates',
+  'asia/qatar': 'Qatar',
+  'asia/kuwait': 'Kuwait',
+  'asia/muscat': 'Oman',
+  'asia/bahrain': 'Bahrain',
+  'asia/amman': 'Jordan',
+  'asia/jerusalem': 'Palestine',
+  'asia/gaza': 'Palestine',
+  'asia/hebron': 'Palestine',
+  'asia/beirut': 'Lebanon',
+  'asia/damascus': 'Syria',
+  'asia/baghdad': 'Iraq',
+  'africa/casablanca': 'Morocco',
+  'africa/algiers': 'Algeria',
+  'africa/tunis': 'Tunisia',
+  'africa/tripoli': 'Libya',
+  'africa/khartoum': 'Sudan',
+  'asia/aden': 'Yemen',
+  'europe/istanbul': 'Turkey',
+  'asia/istanbul': 'Turkey',
+  turkey: 'Turkey',
+  'asia/kuala_lumpur': 'Malaysia',
+  'asia/kuching': 'Malaysia',
+  'asia/jakarta': 'Indonesia',
+  'asia/makassar': 'Indonesia',
+  'asia/jayapura': 'Indonesia',
+  'asia/pontianak': 'Indonesia',
+  'asia/karachi': 'Pakistan',
+  'asia/dhaka': 'Bangladesh',
+  'asia/kolkata': 'India',
+  'asia/calcutta': 'India',
+  'asia/singapore': 'Singapore',
+  'europe/london': 'United Kingdom',
+  'europe/paris': 'France',
+  'europe/berlin': 'Germany',
+  'europe/amsterdam': 'Netherlands',
+  'europe/brussels': 'Belgium',
+  'europe/madrid': 'Spain',
+  'europe/stockholm': 'Sweden',
+  'america/new_york': 'United States',
+  'america/chicago': 'United States',
+  'america/denver': 'United States',
+  'america/los_angeles': 'United States',
+  'america/detroit': 'United States',
+  'america/phoenix': 'United States',
+  'america/anchorage': 'United States',
+  'pacific/honolulu': 'United States',
+  'us/eastern': 'United States',
+  'us/central': 'United States',
+  'us/mountain': 'United States',
+  'us/pacific': 'United States',
+  'america/toronto': 'Canada',
+  'america/vancouver': 'Canada',
+  'america/montreal': 'Canada',
+  'america/edmonton': 'Canada',
+  'america/winnipeg': 'Canada',
+  'america/halifax': 'Canada',
+  'australia/sydney': 'Australia',
+  'australia/melbourne': 'Australia',
+  'australia/brisbane': 'Australia',
+  'australia/perth': 'Australia',
+  'australia/adelaide': 'Australia',
+};
+
+const COORD_COUNTRY_BOUNDS: {
+  country: string;
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}[] = [
+  { country: 'Egypt', minLat: 22.0, maxLat: 31.8, minLng: 24.7, maxLng: 36.9 },
+  { country: 'Qatar', minLat: 24.45, maxLat: 26.2, minLng: 50.7, maxLng: 51.7 },
+  { country: 'Bahrain', minLat: 25.75, maxLat: 26.35, minLng: 50.35, maxLng: 50.85 },
+  { country: 'Kuwait', minLat: 28.5, maxLat: 30.15, minLng: 46.5, maxLng: 48.5 },
+  { country: 'United Arab Emirates', minLat: 22.6, maxLat: 26.1, minLng: 51.5, maxLng: 56.4 },
+  { country: 'Jordan', minLat: 29.18, maxLat: 33.38, minLng: 34.95, maxLng: 39.3 },
+  { country: 'Lebanon', minLat: 33.05, maxLat: 34.7, minLng: 35.1, maxLng: 36.65 },
+  { country: 'Palestine', minLat: 31.2, maxLat: 32.6, minLng: 34.2, maxLng: 35.6 },
+  { country: 'Saudi Arabia', minLat: 16.3, maxLat: 32.2, minLng: 34.5, maxLng: 55.7 },
+  { country: 'Morocco', minLat: 27.6, maxLat: 35.95, minLng: -13.2, maxLng: -0.99 },
+  { country: 'Turkey', minLat: 35.8, maxLat: 42.15, minLng: 25.6, maxLng: 44.85 },
+  { country: 'United Kingdom', minLat: 49.9, maxLat: 60.9, minLng: -8.65, maxLng: 1.8 },
+];
+
+export function resolveCanonicalCountry(
+  rawCountry?: string | null,
+  timezone?: string | null,
+  coords?: { latitude?: number; longitude?: number } | null
+): string {
+  const trimmed = String(rawCountry ?? '').trim();
+  const normalized = trimmed.toLowerCase().replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+
+  if (normalized && !PLACEHOLDER_COUNTRIES.has(normalized)) {
+    for (const rule of COUNTRY_ALIAS_RULES) {
+      if (rule.exact.includes(normalized)) {
+        return rule.canonical;
+      }
+    }
+    for (const rule of COUNTRY_ALIAS_RULES) {
+      if (rule.includes && rule.includes.some((needle) => normalized.includes(needle))) {
+        return rule.canonical;
+      }
+    }
+    return trimmed;
+  }
+
+  const tzCandidates: string[] = [];
+  if (timezone && timezone.trim() && timezone.trim().toUpperCase() !== 'UTC') {
+    tzCandidates.push(timezone.trim().toLowerCase());
+  }
+  try {
+    const sysTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (sysTz && sysTz.trim()) {
+      tzCandidates.push(sysTz.trim().toLowerCase());
+    }
+  } catch {
+
+  }
+
+  for (const tz of tzCandidates) {
+    const mapped = TIMEZONE_TO_COUNTRY[tz];
+    if (mapped) return mapped;
+  }
+
+  if (
+    coords &&
+    typeof coords.latitude === 'number' &&
+    typeof coords.longitude === 'number' &&
+    Number.isFinite(coords.latitude) &&
+    Number.isFinite(coords.longitude)
+  ) {
+    for (const box of COORD_COUNTRY_BOUNDS) {
+      if (
+        coords.latitude >= box.minLat &&
+        coords.latitude <= box.maxLat &&
+        coords.longitude >= box.minLng &&
+        coords.longitude <= box.maxLng
+      ) {
+        return box.country;
+      }
+    }
+  }
+
+  return trimmed || 'Egypt';
+}
 
 const hijriPartsFormatter = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
   year: 'numeric',
@@ -449,14 +649,21 @@ export function getHijriParts(date: Date): HijriDateParts {
   }
 }
 
-export function getHolidaysForDate(date: Date, hijri: HijriDateParts, country: string): HolidayItem[] {
+export function getHolidaysForDate(
+  date: Date,
+  hijri: HijriDateParts,
+  country: string,
+  timezone?: string,
+  coords?: { latitude?: number; longitude?: number }
+): HolidayItem[] {
   const results: HolidayItem[] = [];
-  const isMuslimMajority = MUSLIM_MAJORITY_COUNTRIES.has(country);
+  const canonicalCountry = resolveCanonicalCountry(country, timezone, coords);
+  const isMuslimMajority = MUSLIM_MAJORITY_COUNTRIES.has(canonicalCountry);
 
   for (const occ of HIJRI_OCCASIONS) {
     if (occ.month === hijri.month && occ.day === hijri.day) {
 
-      const isSaudi = country === 'Saudi Arabia';
+      const isSaudi = canonicalCountry === 'Saudi Arabia';
       const isOfficial =
         isMuslimMajority &&
         occ.vacationInMuslimMajority &&
@@ -473,13 +680,13 @@ export function getHolidaysForDate(date: Date, hijri: HijriDateParts, country: s
     }
   }
 
-  const countryRules = COUNTRY_HOLIDAYS[country] ?? [];
+  const countryRules = COUNTRY_HOLIDAYS[canonicalCountry] ?? [];
   const gMonth = date.getMonth() + 1;
   const gDay = date.getDate();
   for (const rule of countryRules) {
     if (rule.gMonth === gMonth && rule.gDay === gDay) {
       results.push({
-        id: `national-${country}-${rule.gMonth}-${rule.gDay}`,
+        id: `national-${canonicalCountry}-${rule.gMonth}-${rule.gDay}`,
         nameEn: rule.nameEn,
         nameAr: rule.nameAr,
         category: 'national',
@@ -496,8 +703,11 @@ export function buildHijriMonthDays(
   targetHijriYear: number,
   targetHijriMonth: number,
   country: string,
-  todayRef: Date = new Date()
+  todayRef: Date = new Date(),
+  timezone?: string,
+  coords?: { latitude?: number; longitude?: number }
 ): HijriCalendarDay[] {
+  const canonicalCountry = resolveCanonicalCountry(country, timezone, coords);
   const todayHijri = getHijriParts(todayRef);
   const todayKey = `${todayRef.getFullYear()}-${todayRef.getMonth()}-${todayRef.getDate()}`;
 
@@ -527,7 +737,7 @@ export function buildHijriMonthDays(
         hijri,
         weekday: candidate.getDay(),
         isToday: cKey === todayKey,
-        holidays: getHolidaysForDate(candidate, hijri, country),
+        holidays: getHolidaysForDate(candidate, hijri, canonicalCountry, timezone, coords),
       });
     }
   }
@@ -539,15 +749,18 @@ export function buildHijriMonthDays(
 export function getUpcomingHolidaysForCountry(
   fromDate: Date,
   country: string,
-  limit = 10
+  limit = 10,
+  timezone?: string,
+  coords?: { latitude?: number; longitude?: number }
 ): UpcomingHolidayEntry[] {
+  const canonicalCountry = resolveCanonicalCountry(country, timezone, coords);
   const start = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate(), 12, 0, 0);
   const entries: UpcomingHolidayEntry[] = [];
 
   for (let dayOffset = 0; dayOffset < 365 && entries.length < limit; dayOffset += 1) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayOffset, 12, 0, 0);
     const hijri = getHijriParts(d);
-    const holidays = getHolidaysForDate(d, hijri, country);
+    const holidays = getHolidaysForDate(d, hijri, canonicalCountry, timezone, coords);
     for (const h of holidays) {
 
       if (h.id === 'islamic-10-2' || h.id === 'islamic-10-3' || h.id === 'islamic-12-11' || h.id === 'islamic-12-12' || h.id === 'islamic-12-13') {

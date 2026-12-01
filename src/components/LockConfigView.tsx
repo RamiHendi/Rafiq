@@ -43,7 +43,7 @@ export function LockConfigView({
   };
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8">
 
       <section className="bg-white dark:bg-[#11171F] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
 
@@ -225,10 +225,10 @@ export function LockConfigView({
             <Gamepad2 className="w-5 h-5 text-[#0F4C4C] dark:text-[#C8A24E] mt-0.5 shrink-0" />
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                Smart Game, Movie &amp; Render Detection (Early Floating Alert)
+                Smart Game, Movie &amp; Render Detection (Top-Center Gadget Reminder)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Detects fullscreen games, movies, and GPU-heavy 3D/video renders on Windows and floats non-intrusive reminders at{' '}
+                Detects fullscreen games, movies, and GPU-heavy 3D/video renders on Windows and drops down the top-center gadget with an extended reminder at{' '}
                 {Array.from(
                   new Set(
                     [settings.lock.earlyReminderMinutesBeforeLock, 30, 20, 10].filter(

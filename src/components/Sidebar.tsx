@@ -18,6 +18,7 @@ interface SidebarProps {
   onSelectSection: (section: NavSection) => void;
   nextPrayer: NextPrayerInfo;
   settings: AppSettings;
+  appVersion: string;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -47,6 +48,7 @@ export function Sidebar({
   onSelectSection,
   nextPrayer,
   settings,
+  appVersion,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
@@ -158,6 +160,13 @@ export function Sidebar({
           )}
         </div>
       </nav>
+
+      <div className="px-5 py-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+        Current Version:{' '}
+        <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+          {appVersion}
+        </span>
+      </div>
 
       <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800/90 space-y-2">
         <div className="flex items-baseline justify-between gap-2">

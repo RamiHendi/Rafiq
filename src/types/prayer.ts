@@ -148,12 +148,37 @@ export interface ActiveLockSession {
   remainingSecondsBeforeAzan: number;
   totalLeadSeconds: number;
   startedAt: number;
+  azanEndedAt?: number;
   newDua: LockSessionDua;
 }
 
 export interface PrayerLogRecord {
   dateKey: string;
   completed: Partial<Record<ObligatoryPrayerId, string>>;
+  missed?: Partial<Record<ObligatoryPrayerId, string>>;
+}
+
+export interface PrayerCheckInPayload {
+  prayerId: ObligatoryPrayerId;
+  prayerNameAr: string;
+  prayerNameEn: string;
+  dateKey: string;
+  theme: 'light' | 'dark';
+}
+
+export interface PrayerCheckInResponse {
+  prayerId: ObligatoryPrayerId;
+  dateKey: string;
+  answer: 'prayed' | 'not-yet';
+}
+
+export interface PendingPrayerCheckIn {
+  prayerId: ObligatoryPrayerId;
+  prayerNameAr: string;
+  prayerNameEn: string;
+  dateKey: string;
+  nextReminderAt: number | null;
+  isPopupOpen: boolean;
 }
 
 export type ActivityCategory = 'game' | 'movie' | 'render' | 'none';

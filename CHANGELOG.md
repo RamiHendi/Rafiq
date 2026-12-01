@@ -10,35 +10,109 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.2.0] - 2026-12-01
 
 ### Added
-- **Automatic GitHub Release Update Checker**: Automatically checks GitHub Releases for newer versions and shows a clickable `New Updated Version [Version Number]` banner in the top bar directly to the left of the theme toggle button that opens the exact GitHub release page in your default browser.
-- **Single-Instance Windows Upgrade Installer**: Added custom NSIS upgrade handling (`build/installer.nsh`) and versioned installer naming (`Rafiq-Setup-<version>.exe`) so running a newer installer detects an existing Rafiq installation, closes any running tray instance, replaces the old version while preserving all user settings and prayer history, and finishes installing in one uninterrupted installer session.
+- **Automatic GitHub Release Update Checker & Top Bar Status Button**: Automatically checks GitHub Releases 4 seconds after launch (including `Run at Windows Startup`), every 6 hours in the background/tray, and on window reopen after 6+ hours. Shows a non-clickable green `Up to date` button in the top bar (left of the theme toggle) when current, and switches to a red glowing `New Version Available [version]` button with a smooth looping pulse animation that opens the GitHub release page in your default browser when a newer release is available.
+- **Sidebar Version Indicator**: Displays `Current Version: [version]` cleanly in small text in the left sidebar directly above the `Next Prayer` section.
+- **Post-Prayer Check-In Popup & Smart Reminder Cycle**: 15 minutes after unlocking `Lock Screen`, a centered Windows desktop popup asks `هل أديت صلاة [إسم الصلاة]؟` with `نعم صليت والحمد لله` and `لا` buttons. Choosing `نعم صليت والحمد لله` marks the prayer as `Prayed` and stops further reminders; choosing `لا` repeats the reminder every 15 minutes until confirmed or until the next prayer's `Pre-Prayer Lock Lead Time` is closer than 15 minutes. Unanswered popups remain on screen while AFK until answered or automatically closed when the next `Pre-Prayer Lock Lead Time` engages, marking the unconfirmed prayer as `Missed`.
+- **Silent 15-Minute Auto-Unlock After Azan**: If `الحمد لله على نعمة الصلاة` is not clicked after the Azan completes, Rafiq automatically exits `Lock Screen` and hides to the system tray 15 minutes after the Azan ends (without showing a countdown timer), then begins the 15-minute post-prayer check-in wait.
+- **Single-Instance Windows Upgrade Installer**: Added custom NSIS upgrade handling (`build/installer.nsh`) and versioned installer naming (`Rafiq-Setup-<version>.exe`) so running a newer installer detects an existing Rafiq installation, closes any running tray instance, replaces the old version while preserving all user settings and prayer history, and completes installation in one uninterrupted session.
+- **Bilingual Documentation (`README.md` & `CHANGELOG.md`)**: Published both English and RTL Arabic sections in `README.md` and `CHANGELOG.md` while keeping all in-app names and labels in their original in-app form.
 
 ### Changed
-- **Fullscreen Lock Screen Typography & Viewport Fit**: Removed scrollbars during fullscreen lock mode and utilized available vertical space to enlarge the prayer name and live Azan text while preserving balanced spacing across desktop displays.
+- **Top-Center Gadget Gaming & Activity Reminder Extension**: Fullscreen gaming, video, and render pre-lock reminders (30m / 20m / 10m) now drop down directly from the `Top-center hover-edge gadget`, keeping its original prayer countdown bar on top with the reminder details extended cleanly underneath.
+- **Unlock Confirmation & Timetable Status Rules**: Clicking `الحمد لله على نعمة الصلاة` exits `Lock Screen` and hides the main window to the system tray without prematurely marking the prayer as `Prayed`. In `Today's Schedule`, `Missed` prayers can be clicked to change their status to `Prayed`, while future `Upcoming` prayers are disabled and cannot be changed until their prayer time arrives.
+- **Unified Main Tab Width**: Aligned all main tabs (`Today's Schedule`, `Hijri Calendar`, `Morning & Night Azkar`, `Lock Screen`, `Azan Audio`, and `Location & Method`) to share the exact same content width as `Today's Schedule`.
+- **Fullscreen `Lock Screen` Typography & Viewport Fit**: Removed scrollbars during fullscreen lock mode and used available vertical space to enlarge the prayer name and live Azan text while preserving balanced layout across desktop displays.
+- **Azhari Linguistic, Hadith & Quranic Audit**: Verified and refined all Arabic Du'as, Azkar, Prayer Sunnah references, Quranic verses, English translations, and all 48 `Azan Audio` track texts and muezzin names for strict orthographic and textual accuracy.
+- **`Azan Audio` Live Phrase Display**: Redesigned the synced Azan phrase panel in `Azan Audio` with a full-width centered RTL Arabic layout, clear diacritic spacing, English translation beneath, and explicit metadata for Post-Azan Du'a tracks.
+- **Streamlined Generated `README.md`**: Simplified the packaged `README.md` to focus on `Rafiq`, `Quick Start on Windows`, `Resource, Size, Security & Privacy Optimizations`, and `License`, listing `Location: Cairo, Egypt` without default coordinate clutter.
 
 ### Fixed
 - **Fullscreen Game Audio Muting During Azan & Lock**: Upgraded Windows Core Audio (WASAPI) session muting with a pre-compiled cached audio helper DLL, dual mute and zero-volume enforcement across all active and default audio endpoints, and a continuous lock-screen guard so fullscreen game music stays completely silent during Azan and restores cleanly on unlock.
-- **Prayer Completion Marking on Unlock**: Fixed date rollover and persistence handling so clicking `الحمد لله على نعمة الصلاة` reliably marks the prayer as Prayed even after staying in the system tray overnight.
+- **`Upcoming Holidays & Official Vacations` in Installed App**: Fixed country matching in `Hijri Calendar` so locations detected via Windows Location Service, reverse geocoding aliases, manual coordinates, or migrated settings always resolve to their canonical country (with timezone and coordinate fallback) instead of labeling every holiday as `Islamic Observance`.
+- **GitHub Actions Windows Installer Artifact Upload**: Fixed the release workflow artifact path to match the versioned installer output (`release/Rafiq-Setup-*.exe`) so automated Windows builds upload and publish cleanly.
+- **Overnight Date Rollover & Prayer Log Persistence**: Fixed midnight date rollover handling so prayer logs reset cleanly each day and persist reliably while running in the system tray overnight.
 
 ## [2.1.0] - 2026-11-29
 
 ### Added
-- **48 Phrase-Synced Azan Recordings**: Individually audited all 48 Muezzin recordings with precise vocal-onset phrase cues matching each reciter's spoken Arabic and English text, including Fajr variants (*As-salatu khayrun minan-nawm*), Post-Azan Du'a recitations, single-opening-Takbir recitations, and split closing Takbirs.
-- **Automatic Leading & Trailing Silence Trimming**: Added per-track silence trim boundaries with smooth fade-out so every Azan starts right at the voice onset and ends cleanly without dead air.
-- **Fullscreen Gaming & Activity Reminders**: Added multi-stage floating pre-prayer reminders at **30 minutes**, **20 minutes**, and **10 minutes** before prayer during fullscreen gaming or active sessions.
+- **48 Phrase-Synced `Azan Audio` Recordings**: Individually audited all 48 Muezzin recordings with precise vocal-onset phrase cues matching each reciter's spoken Arabic and English text, including Fajr variants (*As-salatu khayrun minan-nawm*), Post-Azan Du'a recitations, single-opening-Takbir recitations, and split closing Takbirs.
+- **Automatic Leading & Trailing Silence Trimming**: Added per-track silence trim boundaries with smooth fade-out so every Azan starts right at voice onset and ends cleanly without dead air.
+- **Fullscreen Gaming & Activity Reminders**: Added multi-stage pre-prayer reminders at **30 minutes**, **20 minutes**, and **10 minutes** before prayer during fullscreen gaming or active sessions.
 - **Smooth Light & Dark Theme Transitions**: Added a scoped 320ms CSS color transition across surfaces, borders, text, icons, and shadows (respecting `prefers-reduced-motion`) along with an animated sun/moon toggle icon.
-- **GNU GPLv3 Licensing & Automated Windows Releases**: Added the official GNU GPLv3 `LICENSE` file and a GitHub Actions workflow to build and publish `Rafiq.exe` automatically.
+- **GNU GPLv3 Licensing & Automated Windows Releases**: Added the official GNU GPLv3 `LICENSE` file and a GitHub Actions workflow to build and publish the Windows installer automatically.
 
 ### Changed
-- **Unified Branding as "Rafiq"**: Standardized the application title, UI header branding, larger main window title and icon, and Windows installer artifact name (`Rafiq.exe`).
-- **Refined Fullscreen Prayer Lock Screen**:
+- **Unified Branding as "Rafiq"**: Standardized the application title, UI header branding, larger main window title and icon, and Windows installer branding.
+- **Refined Fullscreen `Lock Screen`**:
   - Centered the location, Gregorian date, and Hijri date header at the top of the screen.
-  - Centered the **Azan in Progress** header and added the Arabic prompt (`إستمع وردد وراء المؤذن`) beside the English guidance.
-  - Updated the pre-prayer countdown prompt to `باقي حتى أذان [إسم الصلاة] - قم بتجديد وضوئك وإستحضر نية الخشوع لله عز وجل`.
-  - Removed the redundant **Enter Fullscreen** button.
+  - Centered the `Azan in Progress` header and added the Arabic prompt (`استمع وردد وراء المؤذن`) beside the English guidance.
+  - Updated the pre-prayer countdown prompt to `باقٍ حتى أذان [إسم الصلاة] — قم بتجديد وضوئك واستحضر نية الخشوع لله عز وجل`.
+  - Removed the redundant `Enter Fullscreen` button.
 - **System Tray Persistence**: Kept the main window minimized in the system tray after unlocking via `الحمد لله على نعمة الصلاة` until explicitly opened from the tray icon.
-- **Expanded Fajr Voice Discovery**: Surfaced all 7 verified Fajr Azan recordings under the Fajr filter and dedicated Fajr voice selector.
+- **Expanded Fajr Voice Discovery**: Surfaced all 7 verified Fajr Azan recordings under the Fajr filter and dedicated Fajr voice selector in `Azan Audio`.
 
 ### Fixed
-- **Post-Azan Audio Anomaly**: Resolved an issue where leaving the fullscreen prayer lock screen open after Azan completion could trigger unexpected playback until unlocked.
+- **Post-Azan Audio Anomaly**: Resolved an issue where leaving fullscreen `Lock Screen` open after Azan completion could trigger unexpected playback until unlocked.
 - **Azan Phrase Alignment**: Eliminated early phrase jumps caused by breaths or pauses and fixed overlapping cues on rapid transitions.
+
+---
+
+<div dir="rtl" align="right">
+
+# سجل التغييرات (Changelog)
+
+يُوثَّق في هذا الملف جميع التغييرات المهمة في تطبيق **Rafiq**.
+
+يتبع هذا الملف تنسيق [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ونظام الترقيم الدلالي [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [2.2.0] - 2026-12-01
+
+### إضافات جديدة (Added)
+- **الفحص التلقائي لتحديثات GitHub وزر حالة التحديث في الشريط العلوي**: يفحص التطبيق GitHub Releases تلقائياً بعد 4 ثوانٍ من التشغيل (بما في ذلك عند تفعيل `Run at Windows Startup`)، وكل 6 ساعات تلقائياً في الخلفية أو شريط المهام، وكذلك عند إعادة فتح النافذة بعد مرور 6 ساعات فأكثر. يعرض زراً أخضر غير قابل للضغط بعنوان `Up to date` بجانب زر تبديل السمة عندما يكون التطبيق محدّثاً، ويتحوّل إلى زر أحمر متوهّج بتأثير نبض متكرر وسلس بعنوان `New Version Available [version]` يفتح صفحة الإصدار على GitHub مباشرة في المتصفح عند توفر إصدار جديد.
+- **عرض الإصدار الحالي في الشريط الجانبي**: إضافة نص صغير `Current Version: [version]` في الشريط الجانبي الأيسر أعلى قسم `Next Prayer` وخارجه مباشرة.
+- **نافذة التحقق بعد الصلاة ونظام التذكير الذكي**: بعد مرور 15 دقيقة من فتح `Lock Screen`، تظهر رسالة منبثقة في منتصف شاشة Windows تسأل `هل أديت صلاة [إسم الصلاة]؟` مع زرَّين: `نعم صليت والحمد لله` و`لا`. عند اختيار `نعم صليت والحمد لله` يتم تسجيل الصلاة كـ `Prayed` وتتوقف التذكيرات، وعند اختيار `لا` يتكرر التذكير كل 15 دقيقة حتى التأكيد أو حتى يصبح `Pre-Prayer Lock Lead Time` للصلاة التالية أقرب من 15 دقيقة. وفي حال كان المستخدم بعيداً عن الجهاز (AFK) تبقى الرسالة ظاهرة على الشاشة حتى يجيب المستخدم أو تغلق تلقائياً لحظة بدء قفل الصلاة التالية مع تسجيل الصلاة غير المؤكدة كـ `Missed`.
+- **فتح تلقائي صامت بعد 15 دقيقة من انتهاء الأذان**: إذا لم يضغط المستخدم على `الحمد لله على نعمة الصلاة` بعد انتهاء الأذان، يقوم Rafiq تلقائياً بالخروج من `Lock Screen` وإخفاء النافذة إلى شريط المهام بعد 15 دقيقة من انتهاء الأذان (دون إظهار أي عدّاد وقت)، ثم يبدأ بعدها انتظار الـ 15 دقيقة الخاصة بنافذة التحقق من الصلاة.
+- **مثبّت ترقية Windows في جلسة واحدة**: إضافة سكريبت الترقية المخصص NSIS (`build/installer.nsh`) وتسمية المثبّت برقم الإصدار (`Rafiq-Setup-<version>.exe`) بحيث يكتشف المثبّت أي إصدار سابق من Rafiq ويغلق النسخة العاملة في شريط المهام ويستبدل الملفات مع الحفاظ على الإعدادات وسجل الصلوات في عملية تثبيت واحدة متصلة.
+- **توثيق ثنائي اللغة (`README.md` و`CHANGELOG.md`)**: اعتماد اللغة الإنجليزية متبوعة بالنسخة العربية المنسقة من اليمين إلى اليسار في كل من `README.md` و`CHANGELOG.md` مع الإبقاء على أسماء الوظائف والعناصر داخل التطبيق كما هي دون ترجمة.
+
+### تحسينات وتعديلات (Changed)
+- **تمديد تذكير الألعاب والنشاط داخل `Top-center hover-edge gadget`**: تظهر تذكيرات ما قبل القفل أثناء الألعاب أو الفيديو أو الرندر (قبل 30 و20 و10 دقائق) كامتداد سفلي مباشر داخل الأداة العلوية في منتصف الشاشة، فتنسدل تلقائياً لعرض محتواها الأصلي بالأعلى وتفاصيل التذكير أسفله مباشرة.
+- **تعديل سلوك زر الفتح وقواعد عمود `Status` في جدول الصلوات**: الضغط على `الحمد لله على نعمة الصلاة` يخرج من `Lock Screen` ويخفي النافذة الرئيسية إلى شريط المهام فقط دون تسجيل الصلاة مسبقاً كـ `Prayed`. وفي جدول `Today's Schedule` يمكن للمستخدم الضغط على الصلوات المسجلة كـ `Missed` لتحويلها إلى `Prayed`، بينما تظل الصلوات المستقبلية `Upcoming` معطّلة وغير قابلة للضغط أو التعديل حتى يحين وقتها.
+- **توحيد عرض المحتوى لجميع التبويبات الرئيسية**: توحيد عرض المحتوى في جميع التبويبات (`Today's Schedule` و`Hijri Calendar` و`Morning & Night Azkar` و`Lock Screen` و`Azan Audio` و`Location & Method`) ليكون بنفس عرض `Today's Schedule` تماماً.
+- **تحسين خطوط وتنسيق `Lock Screen` بملء الشاشة**: إزالة شريط التمرير غير الضروري في وضع القفل بملء الشاشة، واستغلال المساحات الرأسية الفارغة لتكبير اسم الصلاة ونص الأذان المتزامن مع الحفاظ على تناسق التصميم.
+- **مراجعة لغوية وشرعية شاملة للأدعية والأذكار ونصوص الأذان**: مراجعة وتدقيق جميع الأدعية والأذكار ومراجع السنن والآيات القرآنية والترجمات الإنجليزية وجميع نصوص الأذان الـ 48 وأسماء المؤذنين للتأكد من خلوها من أي تحريف أو أخطاء لغوية.
+- **تطوير عرض نصوص الأذان في صفحة `Azan Audio`**: إعادة تصميم لوحة عرض العبارات المتزامنة في `Azan Audio` بعرض كامل ومتوسط وباتجاه RTL واضح مع تباعد مناسب للتشكيل والترجمة الإنجليزية أسفلها وبيانات واضحة لملفات الدعاء بعد الأذان.
+- **تنظيم وتبسيط ملف `README.md` المُولَّد**: قصر أقسام `README.md` الأساسية على `Rafiq` و`Quick Start on Windows` و`Resource, Size, Security & Privacy Optimizations` و`License` مع عرض `Location: Cairo, Egypt` دون إحداثيات افتراضية زائدة.
+
+### إصلاحات (Fixed)
+- **كتم صوت الألعاب بملء الشاشة أثناء الأذان والقفل**: ترقية نظام كتم جلسات الصوت على Windows عبر Core Audio (WASAPI) باستخدام مكتبة مساعدة مخزنة مسبقاً وتطبيق الكتم وخفض الصوت للصفر معاً عبر جميع مخارج الصوت النشطة ومراقبة مستمرة طوال القفل، ثم استعادة الصوت بسلاسة فور الفتح.
+- **إصلاح عرض `Upcoming Holidays & Official Vacations` في التطبيق المثبّت**: إصلاح مطابقة اسم الدولة في `Hijri Calendar` بحيث تُحلّ مواقع Windows Location Service والأسماء البديلة والإحداثيات اليدوية والإعدادات المحفوظة دائماً إلى الدولة الصحيحة (مع الاعتماد الاحتياطي على المنطقة الزمنية والإحداثيات) بدلاً من ظهور جميع المناسبات كـ `Islamic Observance`.
+- **إصلاح رفع ملف المثبّت في GitHub Actions**: تحديث مسار ملف الرفع في سير عمل الإصدارات ليطابق اسم المثبّت المُولَّد (`release/Rafiq-Setup-*.exe`) حتى يتم رفع الإصدار ونشره بنجاح.
+- **إصلاح تدوير التاريخ ليلاً وحفظ سجل الصلوات**: إصلاح تحديث التاريخ عند منتصف الليل لضمان تصفير وحفظ سجل الصلوات اليومي بدقة أثناء بقاء التطبيق في شريط المهام طوال الليل.
+
+## [2.1.0] - 2026-11-29
+
+### إضافات جديدة (Added)
+- **48 تسجيلاً متزامناً للنصوص في `Azan Audio`**: تدقيق جميع تسجيلات المؤذنين الـ 48 بعلامات زمنية دقيقة مطابقة لكل عبارة عربية وإنجليزية منطوقة، بما يشمل أذان الفجر (الصلاة خير من النوم)، ودعاء بعد الأذان، وتكبيرات البداية والنهاية.
+- **قص تلقائي للصمت في بداية ونهاية كل أذان**: إضافة حدود قص دقيقة للصمت مع تدرّج ختام سلس ليبدأ كل أذان مباشرة عند بداية الصوت وينتهي بنعومة.
+- **تذكيرات الألعاب والنشاط بملء الشاشة**: إضافة تذكيرات متعددة المراحل قبل القفل بـ **30 دقيقة** و**20 دقيقة** و**10 دقائق** أثناء الألعاب أو الجلسات النشطة بملء الشاشة.
+- **انتقالات سلسة بين السمة الفاتحة والداكنة**: إضافة انتقال لوني سلس بمدة 320ms عبر الواجهات والحدود والنصوص والأيقونات (مع احترام إعداد `prefers-reduced-motion`) وأيقونة شمس/قمر متحركة.
+- **ترخيص GNU GPLv3 وإصدارات Windows التلقائية**: إضافة ملف الترخيص الرسمي `LICENSE` بموجب GNU GPLv3 وسير عمل GitHub Actions لبناء ونشر مثبّت Windows تلقائياً.
+
+### تحسينات وتعديلات (Changed)
+- **توحيد العلامة التجارية باسم "Rafiq"**: توحيد اسم التطبيق وعنوان النافذة والأيقونة وتسمية مثبّت Windows.
+- **تحسينات شاشة `Lock Screen` بملء الشاشة**:
+  - توسيط الموقع والتاريخ الميلادي والتاريخ الهجري في أعلى الشاشة.
+  - توسيط عنوان `Azan in Progress` وإضافة النص العربي (`استمع وردد وراء المؤذن`) بجانب الإرشاد الإنجليزي.
+  - تحديث نص العدّ التنازلي قبل الصلاة إلى `باقٍ حتى أذان [إسم الصلاة] — قم بتجديد وضوئك واستحضر نية الخشوع لله عز وجل`.
+  - إزالة زر `Enter Fullscreen` غير الضروري.
+- **البقاء في شريط المهام (System Tray)**: إبقاء النافذة الرئيسية مخفية في شريط المهام بعد الضغط على `الحمد لله على نعمة الصلاة` حتى يفتحها المستخدم صراحةً من أيقونة شريط المهام.
+- **توسيع خيارات أذان الفجر**: إظهار جميع تسجيلات أذان الفجر السبعة الموثقة ضمن فلتر الفجر ومحدد صوت الفجر المخصص في `Azan Audio`.
+
+### إصلاحات (Fixed)
+- **إصلاح مشكلة تشغيل صوت غير متوقع بعد الأذان**: معالجة حالة بقاء `Lock Screen` مفتوحة بعد انتهاء الأذان ومنع أي تشغيل صوتي غير مقصود حتى يتم الفتح.
+- **إصلاح تزامن عبارات الأذان**: منع القفز المبكر للعبارات بسبب فترات التنفس أو السكتات، وإصلاح تداخل العبارات عند الانتقالات السريعة.
+
+</div>

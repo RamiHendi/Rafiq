@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, LocateFixed, RotateCcw, Search } from 'lucide-react';
 import { CityPreset, findNearestCity, GLOBAL_CITIES } from '../data/cities';
+import { resolveCanonicalCountry } from '../data/hijriCalendarData';
 import {
   AppSettings,
   CalculationMethodId,
@@ -98,8 +99,11 @@ export function LocationMethodView({
       'UTC';
 
     let resolvedCity = options?.cityHint || (nearest ? nearest.city : 'Current Location');
-    let resolvedCountry =
-      options?.countryHint || (nearest ? nearest.country : 'Detected Location');
+    let resolvedCountry = resolveCanonicalCountry(
+      options?.countryHint || nearest?.country,
+      tz,
+      { latitude: lat, longitude: lng }
+    );
 
     setManualLat(String(lat));
     setManualLng(String(lng));
@@ -136,9 +140,13 @@ export function LocationMethodView({
           };
           const cityName = data.city || data.locality || data.principalSubdivision;
           const countryName = data.countryName;
-          if (cityName) {
-            resolvedCity = cityName;
-            resolvedCountry = countryName || resolvedCountry;
+          if (cityName || countryName) {
+            resolvedCity = cityName || resolvedCity;
+            resolvedCountry = resolveCanonicalCountry(
+              countryName || resolvedCountry,
+              tz,
+              { latitude: lat, longitude: lng }
+            );
             setManualCity(resolvedCity);
             onUpdateSettings((prev) => ({
               ...prev,
@@ -302,11 +310,16 @@ export function LocationMethodView({
       return;
     }
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || settings.location.timezone;
+    const nearest = findNearestCity(lat, lng);
+    const inferredCountry = resolveCanonicalCountry(nearest?.country, tz, {
+      latitude: lat,
+      longitude: lng,
+    });
     onUpdateSettings((prev) => ({
       ...prev,
       location: {
         city: manualCity.trim() || 'Custom Location',
-        country: 'Manual Coordinates',
+        country: inferredCountry,
         latitude: Number(lat.toFixed(4)),
         longitude: Number(lng.toFixed(4)),
         timezone: tz,
@@ -335,7 +348,7 @@ export function LocationMethodView({
   };
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-8">
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 

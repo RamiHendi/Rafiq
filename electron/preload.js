@@ -11,6 +11,9 @@ contextBridge.exposeInMainWorld('rafiqDesktop', {
   pauseExternalMedia: () => ipcRenderer.invoke('rafiq:pause-external-media'),
   showFloatingAlert: (payload) => ipcRenderer.send('rafiq:show-floating-alert', payload),
   hideFloatingAlert: () => ipcRenderer.send('rafiq:hide-floating-alert'),
+  showPrayerCheckIn: (payload) => ipcRenderer.send('rafiq:show-prayer-checkin', payload),
+  hidePrayerCheckIn: () => ipcRenderer.send('rafiq:hide-prayer-checkin'),
+  respondPrayerCheckIn: (response) => ipcRenderer.send('rafiq:prayer-checkin-response', response),
   engageLock: () => ipcRenderer.send('rafiq:engage-lock'),
   releaseLock: () => ipcRenderer.send('rafiq:release-lock'),
   updateTrayTooltip: (text) => ipcRenderer.send('rafiq:update-tray', text),
@@ -32,6 +35,11 @@ contextBridge.exposeInMainWorld('rafiqDesktop', {
     ipcRenderer.on('rafiq:gadget-origin', handler);
     return () => ipcRenderer.removeListener('rafiq:gadget-origin', handler);
   },
+  onGadgetAlert: (cb) => {
+    const handler = (_event, data) => cb(data);
+    ipcRenderer.on('rafiq:gadget-alert', handler);
+    return () => ipcRenderer.removeListener('rafiq:gadget-alert', handler);
+  },
   onAlertData: (cb) => {
     const handler = (_event, data) => cb(data);
     ipcRenderer.on('rafiq:alert-data', handler);
@@ -41,6 +49,21 @@ contextBridge.exposeInMainWorld('rafiqDesktop', {
     const handler = (_event, origin) => cb(origin);
     ipcRenderer.on('rafiq:alert-origin', handler);
     return () => ipcRenderer.removeListener('rafiq:alert-origin', handler);
+  },
+  onPrayerCheckInData: (cb) => {
+    const handler = (_event, data) => cb(data);
+    ipcRenderer.on('rafiq:prayer-checkin-data', handler);
+    return () => ipcRenderer.removeListener('rafiq:prayer-checkin-data', handler);
+  },
+  onPrayerCheckInOrigin: (cb) => {
+    const handler = (_event, origin) => cb(origin);
+    ipcRenderer.on('rafiq:prayer-checkin-origin', handler);
+    return () => ipcRenderer.removeListener('rafiq:prayer-checkin-origin', handler);
+  },
+  onPrayerCheckInResponse: (cb) => {
+    const handler = (_event, res) => cb(res);
+    ipcRenderer.on('rafiq:prayer-checkin-response', handler);
+    return () => ipcRenderer.removeListener('rafiq:prayer-checkin-response', handler);
   },
   onWindowVisibilityChanged: (cb) => {
     const handler = (_event, visible) => cb(Boolean(visible));

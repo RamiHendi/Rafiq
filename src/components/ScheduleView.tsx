@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   Check,
+  Clock,
   Compass,
   Volume2,
 } from 'lucide-react';
@@ -186,7 +188,7 @@ export function ScheduleView({
             {completedCount} / 5
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Recorded on unlock confirmation
+            Confirmed after prayer check-in
           </p>
         </div>
 
@@ -280,10 +282,11 @@ export function ScheduleView({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
               {schedule.prayers.map((entry) => {
                 const isNext = !nextPrayer.isTomorrow && nextPrayer.prayer.id === entry.id;
-                const isPast = entry.time.getTime() < now.getTime();
+                const isUpcoming = entry.time.getTime() > now.getTime();
                 const isObligatory = entry.isObligatory;
                 const prayerId = entry.id as ObligatoryPrayerId;
                 const isCompleted = isObligatory && Boolean(todayLog.completed[prayerId]);
+                const isMissed = isObligatory && !isCompleted && Boolean(todayLog.missed?.[prayerId]);
                 const isLockEnabledForPrayer =
                   isObligatory && settings.lock.enabled && settings.lock.enabledPrayers[prayerId];
 
@@ -347,18 +350,44 @@ export function ScheduleView({
 
                     <td className="py-3.5 px-6 text-right whitespace-nowrap">
                       {isObligatory ? (
-                        <button
-                          type="button"
-                          onClick={() => onTogglePrayerCompleted(prayerId)}
-                          className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors ${
-                            isCompleted
-                              ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20'
-                              : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{isCompleted ? 'Prayed' : isPast ? 'Mark Prayed' : 'Upcoming'}</span>
-                        </button>
+                        isUpcoming && !isCompleted ? (
+                          <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            title="This prayer time has not arrived yet"
+                            className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-medium border border-slate-200/80 dark:border-slate-800 text-slate-400 dark:text-slate-500 bg-slate-50/70 dark:bg-slate-900/30 cursor-not-allowed opacity-80"
+                          >
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Upcoming</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onTogglePrayerCompleted(prayerId)}
+                            title={
+                              isCompleted
+                                ? 'Click to unmark prayer'
+                                : isMissed
+                                  ? 'Click to mark Missed prayer as Prayed'
+                                  : 'Click to mark as Prayed'
+                            }
+                            className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                              isCompleted
+                                ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20 hover:bg-emerald-600/15'
+                                : isMissed
+                                  ? 'bg-rose-600/10 text-rose-700 dark:text-rose-400 border border-rose-600/25 hover:bg-rose-600/20'
+                                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {isMissed ? (
+                              <AlertCircle className="w-3.5 h-3.5" />
+                            ) : (
+                              <Check className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isCompleted ? 'Prayed' : isMissed ? 'Missed' : 'Mark Prayed'}</span>
+                          </button>
+                        )
                       ) : (
                         <span className="text-xs text-slate-400 dark:text-slate-500">
                           Reference

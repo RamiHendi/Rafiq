@@ -55,6 +55,22 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
     transition-delay: 0ms !important;
   }
+
+  @keyframes update-glow-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.52), 0 0 10px 0 rgba(239, 68, 68, 0.38);
+      filter: brightness(1);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.14), 0 0 22px 4px rgba(239, 68, 68, 0.72);
+      filter: brightness(1.08);
+    }
+  }
+
+  .update-available-glow {
+    animation: update-glow-pulse 2.2s ease-in-out infinite;
+  }
 }
 
 ::-webkit-scrollbar {

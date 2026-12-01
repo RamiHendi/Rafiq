@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FloatingActivityAlert } from './components/FloatingActivityAlert';
+import { PrayerCheckInModal } from './components/PrayerCheckInModal';
 import { ScheduleView } from './components/ScheduleView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { TopEdgeGadget } from './components/TopEdgeGadget';
 import { PREDEFINED_AZAN_TRACKS } from './data/azanTracks';
 import { findNearestCity } from './data/cities';
-import { getHijriParts } from './data/hijriCalendarData';
+import { getHijriParts, resolveCanonicalCountry } from './data/hijriCalendarData';
 import { claimNextRotatingDua } from './data/spiritualContent';
 
 const AzanAudioView = lazy(() =>
@@ -34,21 +34,29 @@ import {
   FloatingEarlyAlertPayload,
   NavSection,
   ObligatoryPrayerId,
+  PendingPrayerCheckIn,
+  PrayerCheckInPayload,
   PrayerLogRecord,
 } from './types/prayer';
 import './types/electronBridge';
 import { azanAudioEngine, AzanPlaybackSnapshot } from './utils/azanAudioEngine';
-import { checkGitHubReleaseUpdate, GitHubUpdateInfo } from './utils/updateChecker';
+import { APP_VERSION, checkGitHubReleaseUpdate, GitHubUpdateInfo } from './utils/updateChecker';
 import {
   computeDailySchedule,
+  computeNextLockStartMs,
   computeNextPrayerInfo,
   formatCountdownHMS,
   formatPrayerClock,
   getLocalDateKey,
+  shouldScheduleCheckInReminder,
 } from './utils/prayerEngine';
 
 const SETTINGS_STORAGE_KEY = 'mawqit_settings_v1';
 const LOG_STORAGE_KEY = 'mawqit_prayer_log_v1';
+const PENDING_CHECKIN_STORAGE_KEY = 'rafiq_pending_prayer_checkin_v1';
+const AUTO_UNLOCK_DELAY_MS = 15 * 60 * 1000;
+const PRAYER_CHECKIN_INTERVAL_MS = 15 * 60 * 1000;
+const VALID_PRAYER_IDS = new Set<ObligatoryPrayerId>(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
 
 const DEFAULT_SETTINGS: AppSettings = {
   location: {
@@ -110,10 +118,16 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 function mergeSettingsWithDefaults(parsed: Partial<AppSettings>): AppSettings {
+  const mergedLocation = { ...DEFAULT_SETTINGS.location, ...parsed.location };
+  mergedLocation.country = resolveCanonicalCountry(
+    mergedLocation.country,
+    mergedLocation.timezone,
+    { latitude: mergedLocation.latitude, longitude: mergedLocation.longitude }
+  );
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
-    location: { ...DEFAULT_SETTINGS.location, ...parsed.location },
+    location: mergedLocation,
     adjustments: { ...DEFAULT_SETTINGS.adjustments, ...parsed.adjustments },
     lock: {
       ...DEFAULT_SETTINGS.lock,
@@ -169,14 +183,49 @@ function loadTodayPrayerLog(): PrayerLogRecord {
   const todayKey = getLocalDateKey(new Date());
   try {
     const raw = localStorage.getItem(LOG_STORAGE_KEY);
-    if (!raw) return { dateKey: todayKey, completed: {} };
+    if (!raw) return { dateKey: todayKey, completed: {}, missed: {} };
     const parsed = JSON.parse(raw) as PrayerLogRecord;
     if (parsed.dateKey !== todayKey) {
-      return { dateKey: todayKey, completed: {} };
+      return { dateKey: todayKey, completed: {}, missed: {} };
     }
-    return parsed;
+    return {
+      dateKey: todayKey,
+      completed: parsed.completed ?? {},
+      missed: parsed.missed ?? {},
+    };
   } catch {
-    return { dateKey: todayKey, completed: {} };
+    return { dateKey: todayKey, completed: {}, missed: {} };
+  }
+}
+
+function loadPendingPrayerCheckIn(): PendingPrayerCheckIn | null {
+  try {
+    const raw = localStorage.getItem(PENDING_CHECKIN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingPrayerCheckIn>;
+    if (
+      !parsed ||
+      typeof parsed.prayerId !== 'string' ||
+      !VALID_PRAYER_IDS.has(parsed.prayerId as ObligatoryPrayerId) ||
+      typeof parsed.prayerNameAr !== 'string' ||
+      typeof parsed.prayerNameEn !== 'string' ||
+      typeof parsed.dateKey !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      prayerId: parsed.prayerId as ObligatoryPrayerId,
+      prayerNameAr: parsed.prayerNameAr,
+      prayerNameEn: parsed.prayerNameEn,
+      dateKey: parsed.dateKey,
+      nextReminderAt:
+        typeof parsed.nextReminderAt === 'number' && Number.isFinite(parsed.nextReminderAt)
+          ? parsed.nextReminderAt
+          : null,
+      isPopupOpen: Boolean(parsed.isPopupOpen),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -186,6 +235,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
   const [prayerLog, setPrayerLog] = useState<PrayerLogRecord>(loadTodayPrayerLog);
+  const [pendingCheckIn, setPendingCheckIn] = useState<PendingPrayerCheckIn | null>(
+    loadPendingPrayerCheckIn
+  );
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
   const [playback, setPlayback] = useState<AzanPlaybackSnapshot>(() =>
     azanAudioEngine.getSnapshot()
@@ -199,6 +251,7 @@ export default function App() {
   const [isGadgetExpanded, setIsGadgetExpanded] = useState<boolean>(false);
   const [downloadingWindowsPackage, setDownloadingWindowsPackage] = useState<boolean>(false);
   const [availableUpdate, setAvailableUpdate] = useState<GitHubUpdateInfo | null>(null);
+  const [currentAppVersion, setCurrentAppVersion] = useState<string>(APP_VERSION);
 
   const dismissedScheduledKeysRef = useRef<Set<string>>(new Set());
   const earlyAlertedKeysRef = useRef<Set<string>>(new Set());
@@ -210,6 +263,8 @@ export default function App() {
   const lastAppliedThemeRef = useRef<'light' | 'dark'>(settings.theme);
   const themeTransitionTimerRef = useRef<number | null>(null);
   const lastUpdateCheckAtRef = useRef<number>(0);
+  const pendingCheckInRef = useRef<PendingPrayerCheckIn | null>(pendingCheckIn);
+  const prayerLogRef = useRef<PrayerLogRecord>(prayerLog);
   const isDesktopApp =
     typeof window !== 'undefined' && Boolean(window.rafiqDesktop?.isElectron);
 
@@ -253,12 +308,26 @@ export default function App() {
   }, [settings.theme]);
 
   useEffect(() => {
+    prayerLogRef.current = prayerLog;
     try {
       localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(prayerLog));
     } catch {
 
     }
   }, [prayerLog]);
+
+  useEffect(() => {
+    pendingCheckInRef.current = pendingCheckIn;
+    try {
+      if (pendingCheckIn) {
+        localStorage.setItem(PENDING_CHECKIN_STORAGE_KEY, JSON.stringify(pendingCheckIn));
+      } else {
+        localStorage.removeItem(PENDING_CHECKIN_STORAGE_KEY);
+      }
+    } catch {
+
+    }
+  }, [pendingCheckIn]);
 
   useEffect(() => {
     const unsubscribe = azanAudioEngine.subscribe((snap) => setPlayback(snap));
@@ -375,7 +444,9 @@ export default function App() {
       const current = new Date();
       setNow(current);
       const key = getLocalDateKey(current);
-      setPrayerLog((prev) => (prev.dateKey === key ? prev : { dateKey: key, completed: {} }));
+      setPrayerLog((prev) =>
+        prev.dateKey === key ? prev : { dateKey: key, completed: {}, missed: {} }
+      );
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [needsOneSecondTick]);
@@ -446,7 +517,7 @@ export default function App() {
           onEnded: () => {
             setLockSession((prev) =>
               prev && prev.startedAt === session.startedAt
-                ? { ...prev, phase: 'awaiting-confirmation' }
+                ? { ...prev, phase: 'awaiting-confirmation', azanEndedAt: Date.now() }
                 : prev
             );
           },
@@ -478,6 +549,32 @@ export default function App() {
     const scheduleInstanceKey = `${dateKey}:${prayerId}`;
     if (dismissedScheduledKeysRef.current.has(scheduleInstanceKey)) return;
     if (prayerLog.completed[prayerId]) return;
+
+    const prevPending = pendingCheckInRef.current;
+    if (prevPending) {
+      window.rafiqDesktop?.hidePrayerCheckIn?.();
+      if (`${prevPending.dateKey}:${prevPending.prayerId}` !== scheduleInstanceKey) {
+        setPrayerLog((prev) => {
+          const baseCompleted = prev.dateKey === dateKey ? { ...prev.completed } : {};
+          const baseMissed = prev.dateKey === dateKey ? { ...(prev.missed ?? {}) } : {};
+          if (prevPending.dateKey === dateKey && !baseCompleted[prevPending.prayerId]) {
+            baseMissed[prevPending.prayerId] = new Date().toISOString();
+          }
+          const nextLog: PrayerLogRecord = {
+            dateKey,
+            completed: baseCompleted,
+            missed: baseMissed,
+          };
+          try {
+            localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
+          } catch {
+
+          }
+          return nextLog;
+        });
+      }
+      setPendingCheckIn(null);
+    }
 
     const remainingSeconds = Math.max(1, Math.ceil(nextPrayer.msUntilPrayer / 1000));
     dismissFloatingAlert();
@@ -529,55 +626,276 @@ export default function App() {
     exitFullscreenSafe();
 
     const nowDate = new Date();
+    const nowMs = nowDate.getTime();
     const currentDateKey = getLocalDateKey(nowDate);
+    const prayerDateKey = getLocalDateKey(lockSession.prayerTime);
     const prayerId = lockSession.prayerId;
     dismissedScheduledKeysRef.current.add(`${dateKey}:${prayerId}`);
     dismissedScheduledKeysRef.current.add(`${currentDateKey}:${prayerId}`);
+    dismissedScheduledKeysRef.current.add(`${prayerDateKey}:${prayerId}`);
 
-    setPrayerLog((prev) => {
-      const baseCompleted = prev.dateKey === currentDateKey ? prev.completed : {};
-      const nextLog: PrayerLogRecord = {
-        dateKey: currentDateKey,
-        completed: {
-          ...baseCompleted,
-          [prayerId]: nowDate.toISOString(),
-        },
-      };
-      try {
-        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
-      } catch {
+    const currentLog = prayerLogRef.current;
+    const alreadyPrayed =
+      currentLog.dateKey === prayerDateKey && Boolean(currentLog.completed[prayerId]);
 
-      }
-      return nextLog;
-    });
+    if (!alreadyPrayed) {
+      const scheduleForNow = computeDailySchedule(nowDate, settings);
+      const nextLockStartMs = computeNextLockStartMs(
+        nowDate,
+        scheduleForNow,
+        settings,
+        `${prayerDateKey}:${prayerId}`
+      );
+      const canRemind = shouldScheduleCheckInReminder(
+        nowMs,
+        nextLockStartMs,
+        PRAYER_CHECKIN_INTERVAL_MS
+      );
+      setPendingCheckIn({
+        prayerId,
+        prayerNameAr: lockSession.prayerNameAr,
+        prayerNameEn: lockSession.prayerNameEn,
+        dateKey: prayerDateKey,
+        nextReminderAt: canRemind ? nowMs + PRAYER_CHECKIN_INTERVAL_MS : null,
+        isPopupOpen: false,
+      });
+    }
 
     setNow(nowDate);
     setLockSession(null);
-  }, [dateKey, exitFullscreenSafe, lockSession]);
+  }, [dateKey, exitFullscreenSafe, lockSession, settings]);
 
-  const handleTogglePrayerCompleted = useCallback((id: ObligatoryPrayerId) => {
+  useEffect(() => {
+    if (!lockSession || lockSession.phase !== 'awaiting-confirmation') return;
+    const endedAt = lockSession.azanEndedAt ?? Date.now();
+    const remainingMs = Math.max(0, endedAt + AUTO_UNLOCK_DELAY_MS - Date.now());
+    const timerId = window.setTimeout(() => {
+      handleUnlockConfirmed();
+    }, remainingMs);
+    return () => window.clearTimeout(timerId);
+  }, [lockSession, handleUnlockConfirmed]);
+
+  useEffect(() => {
+    if (!lockSession || lockSession.phase !== 'awaiting-confirmation') return;
+    if (typeof lockSession.azanEndedAt !== 'number') return;
+    if (now.getTime() - lockSession.azanEndedAt >= AUTO_UNLOCK_DELAY_MS) {
+      handleUnlockConfirmed();
+    }
+  }, [lockSession, now, handleUnlockConfirmed]);
+
+  const evaluateDuePrayerCheckIn = useCallback(() => {
+    const active = pendingCheckInRef.current;
+    if (!active || active.isPopupOpen || active.nextReminderAt === null) return;
+
+    const currentLog = prayerLogRef.current;
+    if (currentLog.dateKey === active.dateKey && currentLog.completed[active.prayerId]) {
+      setPendingCheckIn(null);
+      return;
+    }
+
     const nowDate = new Date();
-    const currentDateKey = getLocalDateKey(nowDate);
-    setPrayerLog((prev) => {
-      const nextCompleted =
-        prev.dateKey === currentDateKey ? { ...prev.completed } : {};
-      if (nextCompleted[id]) {
-        delete nextCompleted[id];
-      } else {
-        nextCompleted[id] = nowDate.toISOString();
-      }
-      const nextLog: PrayerLogRecord = {
-        dateKey: currentDateKey,
-        completed: nextCompleted,
-      };
-      try {
-        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
-      } catch {
+    const nowMs = nowDate.getTime();
+    if (nowMs < active.nextReminderAt) return;
 
+    const scheduleNow = computeDailySchedule(nowDate, settings);
+    const nextLockStartMs = computeNextLockStartMs(
+      nowDate,
+      scheduleNow,
+      settings,
+      `${active.dateKey}:${active.prayerId}`
+    );
+
+    if (!shouldScheduleCheckInReminder(nowMs, nextLockStartMs, PRAYER_CHECKIN_INTERVAL_MS)) {
+      setPendingCheckIn((prev) =>
+        prev && prev.prayerId === active.prayerId && prev.dateKey === active.dateKey
+          ? { ...prev, isPopupOpen: false, nextReminderAt: null }
+          : prev
+      );
+      return;
+    }
+
+    setPendingCheckIn((prev) =>
+      prev && prev.prayerId === active.prayerId && prev.dateKey === active.dateKey
+        ? { ...prev, isPopupOpen: true, nextReminderAt: null }
+        : prev
+    );
+  }, [settings]);
+
+  useEffect(() => {
+    if (lockSession) return;
+    if (!pendingCheckIn || pendingCheckIn.isPopupOpen || pendingCheckIn.nextReminderAt === null) {
+      return;
+    }
+
+    const delayMs = Math.max(0, pendingCheckIn.nextReminderAt - Date.now());
+    const timerId = window.setTimeout(() => {
+      evaluateDuePrayerCheckIn();
+    }, delayMs);
+    return () => window.clearTimeout(timerId);
+  }, [lockSession, pendingCheckIn, evaluateDuePrayerCheckIn]);
+
+  useEffect(() => {
+    if (lockSession) return;
+    if (!pendingCheckIn || pendingCheckIn.isPopupOpen || pendingCheckIn.nextReminderAt === null) {
+      return;
+    }
+    if (now.getTime() >= pendingCheckIn.nextReminderAt) {
+      evaluateDuePrayerCheckIn();
+    }
+  }, [now, lockSession, pendingCheckIn, evaluateDuePrayerCheckIn]);
+
+  const handlePrayerCheckInAnswer = useCallback(
+    (
+      answer: 'prayed' | 'not-yet',
+      targetPrayerId?: ObligatoryPrayerId,
+      targetDateKey?: string
+    ) => {
+      const active = pendingCheckInRef.current;
+      const prayerId = targetPrayerId ?? active?.prayerId;
+      const checkInDateKey = targetDateKey ?? active?.dateKey;
+      if (!prayerId || !checkInDateKey) return;
+
+      const nowDate = new Date();
+      const nowMs = nowDate.getTime();
+      const currentDateKey = getLocalDateKey(nowDate);
+
+      if (answer === 'prayed') {
+        if (checkInDateKey === currentDateKey) {
+          setPrayerLog((prev) => {
+            const nextCompleted =
+              prev.dateKey === currentDateKey ? { ...prev.completed } : {};
+            const nextMissed =
+              prev.dateKey === currentDateKey ? { ...(prev.missed ?? {}) } : {};
+            nextCompleted[prayerId] = nowDate.toISOString();
+            delete nextMissed[prayerId];
+            const nextLog: PrayerLogRecord = {
+              dateKey: currentDateKey,
+              completed: nextCompleted,
+              missed: nextMissed,
+            };
+            try {
+              localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
+            } catch {
+
+            }
+            return nextLog;
+          });
+        }
+        window.rafiqDesktop?.hidePrayerCheckIn?.();
+        setPendingCheckIn(null);
+        return;
       }
-      return nextLog;
+
+      const scheduleNow = computeDailySchedule(nowDate, settings);
+      const nextLockStartMs = computeNextLockStartMs(
+        nowDate,
+        scheduleNow,
+        settings,
+        `${checkInDateKey}:${prayerId}`
+      );
+      const canRemind = shouldScheduleCheckInReminder(
+        nowMs,
+        nextLockStartMs,
+        PRAYER_CHECKIN_INTERVAL_MS
+      );
+
+      window.rafiqDesktop?.hidePrayerCheckIn?.();
+      setPendingCheckIn((prev) => {
+        if (!prev || prev.prayerId !== prayerId || prev.dateKey !== checkInDateKey) {
+          return prev;
+        }
+        return {
+          ...prev,
+          isPopupOpen: false,
+          nextReminderAt: canRemind ? nowMs + PRAYER_CHECKIN_INTERVAL_MS : null,
+        };
+      });
+    },
+    [settings]
+  );
+
+  const activeCheckInPayload: PrayerCheckInPayload | null = useMemo(() => {
+    if (lockSession || !pendingCheckIn?.isPopupOpen) return null;
+    return {
+      prayerId: pendingCheckIn.prayerId,
+      prayerNameAr: pendingCheckIn.prayerNameAr,
+      prayerNameEn: pendingCheckIn.prayerNameEn,
+      dateKey: pendingCheckIn.dateKey,
+      theme: settings.theme,
+    };
+  }, [lockSession, pendingCheckIn, settings.theme]);
+
+  useEffect(() => {
+    const bridge = window.rafiqDesktop;
+    if (!bridge?.isElectron) return;
+    if (activeCheckInPayload) {
+      bridge.showPrayerCheckIn?.(activeCheckInPayload);
+    } else {
+      bridge.hidePrayerCheckIn?.();
+    }
+  }, [activeCheckInPayload]);
+
+  useEffect(() => {
+    const bridge = window.rafiqDesktop;
+    if (!bridge?.isElectron || !bridge.onPrayerCheckInResponse) return;
+    return bridge.onPrayerCheckInResponse((res) => {
+      if (!res || (res.answer !== 'prayed' && res.answer !== 'not-yet')) return;
+      handlePrayerCheckInAnswer(res.answer, res.prayerId, res.dateKey);
     });
-  }, []);
+  }, [handlePrayerCheckInAnswer]);
+
+  const handleTogglePrayerCompleted = useCallback(
+    (id: ObligatoryPrayerId) => {
+      const nowDate = new Date();
+      const entry = todaySchedule.prayers.find((p) => p.id === id);
+      if (!entry || entry.time.getTime() > nowDate.getTime()) {
+        return;
+      }
+
+      const currentDateKey = getLocalDateKey(nowDate);
+      const currentLog = prayerLogRef.current;
+      const wasCompleted =
+        currentLog.dateKey === currentDateKey && Boolean(currentLog.completed[id]);
+      const markedAsPrayed = !wasCompleted;
+
+      setPrayerLog((prev) => {
+        const nextCompleted =
+          prev.dateKey === currentDateKey ? { ...prev.completed } : {};
+        const nextMissed =
+          prev.dateKey === currentDateKey ? { ...(prev.missed ?? {}) } : {};
+
+        if (nextCompleted[id]) {
+          delete nextCompleted[id];
+        } else {
+          nextCompleted[id] = nowDate.toISOString();
+          delete nextMissed[id];
+        }
+
+        const nextLog: PrayerLogRecord = {
+          dateKey: currentDateKey,
+          completed: nextCompleted,
+          missed: nextMissed,
+        };
+        try {
+          localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
+        } catch {
+
+        }
+        return nextLog;
+      });
+
+      if (
+        markedAsPrayed &&
+        pendingCheckInRef.current &&
+        pendingCheckInRef.current.dateKey === currentDateKey &&
+        pendingCheckInRef.current.prayerId === id
+      ) {
+        window.rafiqDesktop?.hidePrayerCheckIn?.();
+        setPendingCheckIn(null);
+      }
+    },
+    [todaySchedule.prayers]
+  );
 
   const handlePreviewTrack = useCallback(
     (trackId: string) => {
@@ -615,6 +933,15 @@ export default function App() {
     const bridge = window.rafiqDesktop;
     if (!bridge?.isElectron) return;
 
+    bridge
+      .getAppInfo?.()
+      .then((info) => {
+        if (info?.version) {
+          setCurrentAppVersion(info.version);
+        }
+      })
+      .catch(() => undefined);
+
     if (!localStorage.getItem(SETTINGS_STORAGE_KEY)) {
       bridge
         .getInitialSettings()
@@ -648,7 +975,11 @@ export default function App() {
                 Intl.DateTimeFormat().resolvedOptions().timeZone ||
                 'UTC';
               const city = loc.city || nearest?.city || 'Current Location';
-              const country = loc.country || nearest?.country || 'Detected Location';
+              const country = resolveCanonicalCountry(
+                loc.country || nearest?.country,
+                tz,
+                { latitude: lat, longitude: lng }
+              );
 
               setSettings((prev) => ({
                 ...prev,
@@ -896,6 +1227,7 @@ export default function App() {
         onSelectSection={setActiveSection}
         nextPrayer={nextPrayer}
         settings={settings}
+        appVersion={currentAppVersion}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -990,13 +1322,17 @@ export default function App() {
         </main>
       </div>
 
-      {!isDesktopApp && settings.lock.topCenterGadgetEnabled && !lockSession && (
-        <TopEdgeGadget
-          nextPrayer={nextPrayer}
-          settings={settings}
-          isRamadanActive={isRamadanActive}
-        />
-      )}
+      {!isDesktopApp &&
+        !lockSession &&
+        (settings.lock.topCenterGadgetEnabled || Boolean(floatingAlert)) && (
+          <TopEdgeGadget
+            nextPrayer={nextPrayer}
+            settings={settings}
+            isRamadanActive={isRamadanActive}
+            alert={floatingAlert}
+            onDismissAlert={dismissFloatingAlert}
+          />
+        )}
 
       {lockSession && (
         <Suspense fallback={null}>
@@ -1012,7 +1348,13 @@ export default function App() {
         </Suspense>
       )}
 
-      <FloatingActivityAlert alert={floatingAlert} onDismiss={dismissFloatingAlert} />
+      {!isDesktopApp && (
+        <PrayerCheckInModal
+          payload={activeCheckInPayload}
+          onAnsweredPrayed={() => handlePrayerCheckInAnswer('prayed')}
+          onAnsweredNotYet={() => handlePrayerCheckInAnswer('not-yet')}
+        />
+      )}
     </div>
   );
 }

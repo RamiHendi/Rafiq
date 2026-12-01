@@ -232,6 +232,70 @@ export function computeNextPrayerInfo(
   };
 }
 
+export function computeNextLockStartMs(
+  now: Date,
+  todaySchedule: DailyPrayerSchedule,
+  settings: AppSettings,
+  excludePrayerKey?: string
+): number {
+  const nowMs = now.getTime();
+  const leadMs = Math.max(1, settings.lock.leadMinutes) * 60 * 1000;
+  const todayKey = getLocalDateKey(todaySchedule.date);
+  const obligatoryToday = todaySchedule.prayers.filter((p) => p.isObligatory);
+
+  const findNextInSchedule = (
+    schedule: DailyPrayerSchedule,
+    scheduleDateKey: string,
+    requireEnabled: boolean
+  ): number | null => {
+    for (const p of schedule.prayers) {
+      if (!p.isObligatory) continue;
+      const prayerId = p.id as ObligatoryPrayerId;
+      if (excludePrayerKey && `${scheduleDateKey}:${prayerId}` === excludePrayerKey) {
+        continue;
+      }
+      if (requireEnabled && !(settings.lock.enabled && settings.lock.enabledPrayers[prayerId])) {
+        continue;
+      }
+      if (p.time.getTime() > nowMs) {
+        const lockStart = p.lockTime ? p.lockTime.getTime() : p.time.getTime() - leadMs;
+        return lockStart;
+      }
+    }
+    return null;
+  };
+
+  const todayEnabled = findNextInSchedule(todaySchedule, todayKey, true);
+  if (todayEnabled !== null) return todayEnabled;
+
+  const tomorrow = new Date(todaySchedule.date);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowSchedule = computeDailySchedule(tomorrow, settings);
+  const tomorrowKey = getLocalDateKey(tomorrow);
+
+  const tomorrowEnabled = findNextInSchedule(tomorrowSchedule, tomorrowKey, true);
+  if (tomorrowEnabled !== null) return tomorrowEnabled;
+
+  const todayFallback = findNextInSchedule(todaySchedule, todayKey, false);
+  if (todayFallback !== null) return todayFallback;
+
+  const tomorrowFallback = findNextInSchedule(tomorrowSchedule, tomorrowKey, false);
+  if (tomorrowFallback !== null) return tomorrowFallback;
+
+  const fallbackPrayer = obligatoryToday[0] ?? tomorrowSchedule.prayers[0];
+  return fallbackPrayer.lockTime
+    ? fallbackPrayer.lockTime.getTime()
+    : fallbackPrayer.time.getTime() - leadMs;
+}
+
+export function shouldScheduleCheckInReminder(
+  nowMs: number,
+  nextLockStartMs: number,
+  intervalMs: number
+): boolean {
+  return nextLockStartMs - nowMs >= intervalMs;
+}
+
 export function formatPrayerClock(date: Date, timeFormat: '12h' | '24h', timezone?: string): string {
   try {
     return new Intl.DateTimeFormat('en-US', {

@@ -352,7 +352,7 @@ export function AzanAudioView({
   };
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8">
 
       <section className="bg-white dark:bg-[#11171F] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

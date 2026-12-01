@@ -2,6 +2,8 @@ import {
   AppSettings,
   DetectedActivityState,
   FloatingEarlyAlertPayload,
+  PrayerCheckInPayload,
+  PrayerCheckInResponse,
 } from './prayer';
 
 export interface DesktopGadgetPayload {
@@ -65,6 +67,9 @@ export interface RafiqDesktopBridge {
   pauseExternalMedia: () => Promise<MediaPauseResult>;
   showFloatingAlert: (payload: FloatingEarlyAlertPayload) => void;
   hideFloatingAlert: () => void;
+  showPrayerCheckIn?: (payload: PrayerCheckInPayload) => void;
+  hidePrayerCheckIn?: () => void;
+  onPrayerCheckInResponse?: (cb: (res: PrayerCheckInResponse) => void) => () => void;
   engageLock: () => void;
   releaseLock: () => void;
   updateTrayTooltip: (text: string) => void;

@@ -77,6 +77,8 @@ let alertWindow = null;
 let alertHideTimer = null;
 let alertDestroyTimer = null;
 let lastAlertPayload = null;
+let checkInWindow = null;
+let lastCheckInPayload = null;
 let secondaryLockWindows = [];
 let tray = null;
 let isScreenLocked = false;
@@ -102,9 +104,14 @@ let lastGadgetPayload = null;
 const ALERT_WIN_W = 424;
 const ALERT_WIN_H = 204;
 
+const CHECKIN_WIN_W = 460;
+const CHECKIN_WIN_H = 270;
+
 const GADGET_WIN_W = 456;
 const GADGET_WIN_H = 92;
+const GADGET_ALERT_WIN_H = 264;
 let gadgetExpanded = false;
+let gadgetAlertActive = false;
 let gadgetCollapseTimer = null;
 let gadgetCursorTimer = null;
 
@@ -1178,19 +1185,40 @@ function hideNativeFloatingAlert() {
     alertDestroyTimer = null;
   }
   lastAlertPayload = null;
+  gadgetAlertActive = false;
   if (alertWindow && !alertWindow.isDestroyed()) {
-    alertWindow.webContents.send('rafiq:alert-data', null);
+    try {
+      alertWindow.setClosable(true);
+      alertWindow.destroy();
+    } catch (_) {}
+    alertWindow = null;
+  }
+  if (gadgetWindow && !gadgetWindow.isDestroyed()) {
+    gadgetWindow.webContents.send('rafiq:gadget-alert', null);
+    const primary = screen.getPrimaryDisplay();
+    const centerX = primary.bounds.x + primary.bounds.width / 2;
+    const topY = primary.bounds.y;
+    const pt = screen.getCursorScreenPoint();
+    const hoveringTopCard =
+      gadgetEnabled &&
+      !isScreenLocked &&
+      Math.abs(pt.x - centerX) <= 220 &&
+      pt.y >= topY &&
+      pt.y <= topY + 86;
+
+    if (!hoveringTopCard) {
+      setGadgetExpandedState(false);
+    }
 
     alertDestroyTimer = setTimeout(() => {
       alertDestroyTimer = null;
-      if (alertWindow && !alertWindow.isDestroyed() && !lastAlertPayload) {
-        try {
-          alertWindow.setClosable(true);
-          alertWindow.destroy();
-        } catch (_) {}
-        alertWindow = null;
+      if (!gadgetWindow || gadgetWindow.isDestroyed() || gadgetAlertActive) return;
+      centerGadgetWindow();
+      gadgetWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+      if (!gadgetEnabled && !isScreenLocked) {
+        gadgetWindow.hide();
       }
-    }, 280);
+    }, 360);
   }
 }
 
@@ -1222,15 +1250,21 @@ function showNativeFloatingAlert(rawPayload) {
     clearTimeout(alertDestroyTimer);
     alertDestroyTimer = null;
   }
+  if (gadgetCollapseTimer) {
+    clearTimeout(gadgetCollapseTimer);
+    gadgetCollapseTimer = null;
+  }
   lastAlertPayload = payload;
+  gadgetAlertActive = true;
 
-  if (!alertWindow || alertWindow.isDestroyed()) {
-    createFloatingAlertWindow();
+  if (!gadgetWindow || gadgetWindow.isDestroyed()) {
+    createTopCenterGadget();
   } else {
-    positionFloatingAlertWindow();
-    alertWindow.webContents.send('rafiq:alert-data', payload);
-    alertWindow.showInactive();
-    alertWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+    centerGadgetWindow();
+    gadgetWindow.webContents.send('rafiq:gadget-alert', payload);
+    setGadgetExpandedState(true);
+    gadgetWindow.showInactive();
+    gadgetWindow.setAlwaysOnTop(true, 'screen-saver', 2);
   }
 
   if (alertHideTimer) clearTimeout(alertHideTimer);
@@ -1239,12 +1273,121 @@ function showNativeFloatingAlert(rawPayload) {
   }, 24000);
 }
 
+function positionPrayerCheckInWindow() {
+  if (!checkInWindow || checkInWindow.isDestroyed()) return;
+  const primary = screen.getPrimaryDisplay();
+  const x = Math.round(primary.workArea.x + (primary.workArea.width - CHECKIN_WIN_W) / 2);
+  const y = Math.round(primary.workArea.y + (primary.workArea.height - CHECKIN_WIN_H) / 2);
+  checkInWindow.setPosition(x, y, false);
+}
+
+function sanitizePrayerCheckInPayload(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const validPrayers = new Set(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+  const prayerId = String(raw.prayerId || '').trim();
+  if (!validPrayers.has(prayerId)) return null;
+  return {
+    prayerId,
+    prayerNameAr: String(raw.prayerNameAr || '').slice(0, 32),
+    prayerNameEn: String(raw.prayerNameEn || '').slice(0, 32),
+    dateKey: String(raw.dateKey || '').slice(0, 20),
+    theme: raw.theme === 'dark' ? 'dark' : 'light',
+  };
+}
+
+function createPrayerCheckInWindow() {
+  if (checkInWindow && !checkInWindow.isDestroyed()) return;
+  const primary = screen.getPrimaryDisplay();
+  const startX = Math.round(primary.workArea.x + (primary.workArea.width - CHECKIN_WIN_W) / 2);
+  const startY = Math.round(primary.workArea.y + (primary.workArea.height - CHECKIN_WIN_H) / 2);
+
+  checkInWindow = new BrowserWindow({
+    x: startX,
+    y: startY,
+    width: CHECKIN_WIN_W,
+    height: CHECKIN_WIN_H,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    closable: false,
+    focusable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      navigateOnDragDrop: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  hardenWebContents(checkInWindow.webContents, true);
+  checkInWindow.setBackgroundColor('#00000000');
+  checkInWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+  checkInWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  checkInWindow.loadFile(path.join(__dirname, 'checkin.html'));
+
+  checkInWindow.webContents.on('did-finish-load', () => {
+    if (!checkInWindow || checkInWindow.isDestroyed()) return;
+    checkInWindow.webContents.send('rafiq:prayer-checkin-origin', appOrigin);
+    if (lastCheckInPayload && !isScreenLocked) {
+      positionPrayerCheckInWindow();
+      checkInWindow.webContents.send('rafiq:prayer-checkin-data', lastCheckInPayload);
+      checkInWindow.show();
+      checkInWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+      checkInWindow.moveTop();
+      checkInWindow.focus();
+    }
+  });
+}
+
+function hideNativePrayerCheckIn() {
+  lastCheckInPayload = null;
+  if (checkInWindow && !checkInWindow.isDestroyed()) {
+    try {
+      checkInWindow.setClosable(true);
+      checkInWindow.destroy();
+    } catch (_) {}
+  }
+  checkInWindow = null;
+}
+
+function showNativePrayerCheckIn(rawPayload) {
+  const payload = sanitizePrayerCheckInPayload(rawPayload);
+  if (isScreenLocked || !payload) return;
+  lastCheckInPayload = payload;
+
+  if (!checkInWindow || checkInWindow.isDestroyed()) {
+    createPrayerCheckInWindow();
+  } else {
+    positionPrayerCheckInWindow();
+    checkInWindow.webContents.send('rafiq:prayer-checkin-data', payload);
+    checkInWindow.show();
+    checkInWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+    checkInWindow.moveTop();
+    checkInWindow.focus();
+  }
+}
+
 function centerGadgetWindow() {
   if (!gadgetWindow || gadgetWindow.isDestroyed()) return;
   const primary = screen.getPrimaryDisplay();
+  const targetH = gadgetAlertActive ? GADGET_ALERT_WIN_H : GADGET_WIN_H;
   const x = Math.round(primary.bounds.x + (primary.bounds.width - GADGET_WIN_W) / 2);
   const y = primary.bounds.y;
-  gadgetWindow.setPosition(x, y, false);
+  gadgetWindow.setBounds({ x, y, width: GADGET_WIN_W, height: targetH }, false);
 }
 
 function setGadgetExpandedState(expanded) {
@@ -1279,8 +1422,20 @@ function scheduleGadgetCursorTick(delayMs) {
     gadgetCursorTimer = null;
     if (isQuitting || isSystemAsleepOrLocked) return;
 
-    if (!gadgetEnabled || isScreenLocked || !gadgetWindow || gadgetWindow.isDestroyed()) {
+    if ((!gadgetEnabled && !gadgetAlertActive) || isScreenLocked || !gadgetWindow || gadgetWindow.isDestroyed()) {
       scheduleGadgetCursorTick(250);
+      return;
+    }
+
+    if (gadgetAlertActive) {
+      if (gadgetCollapseTimer) {
+        clearTimeout(gadgetCollapseTimer);
+        gadgetCollapseTimer = null;
+      }
+      if (!gadgetExpanded) {
+        setGadgetExpandedState(true);
+      }
+      scheduleGadgetCursorTick(120);
       return;
     }
 
@@ -1371,11 +1526,18 @@ function createTopCenterGadget() {
   gadgetWindow.loadFile(path.join(__dirname, 'gadget.html'));
 
   gadgetWindow.webContents.on('did-finish-load', () => {
+    if (!gadgetWindow || gadgetWindow.isDestroyed()) return;
     gadgetWindow.webContents.send('rafiq:gadget-origin', appOrigin);
     if (lastGadgetPayload) {
       gadgetWindow.webContents.send('rafiq:gadget-data', lastGadgetPayload);
     }
-    if (gadgetEnabled && !isScreenLocked) {
+    if (lastAlertPayload && !isScreenLocked) {
+      centerGadgetWindow();
+      gadgetWindow.webContents.send('rafiq:gadget-alert', lastAlertPayload);
+      setGadgetExpandedState(true);
+      gadgetWindow.showInactive();
+      gadgetWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+    } else if (gadgetEnabled && !isScreenLocked) {
       setTimeout(() => {
         if (gadgetWindow && !gadgetWindow.isDestroyed() && gadgetEnabled && !isScreenLocked) {
           gadgetWindow.showInactive();
@@ -1433,6 +1595,7 @@ function engageWindowsFullscreenLock() {
   clearAudioLockTimers();
 
   hideNativeFloatingAlert();
+  hideNativePrayerCheckIn();
 
   if (pauseMediaBeforeLockAndAzan) {
     pauseActiveWindowsMedia().catch(() => {});
@@ -1768,6 +1931,10 @@ function rebuildTrayMenu() {
           alertWindow.setClosable(true);
           alertWindow.destroy();
         }
+        if (checkInWindow && !checkInWindow.isDestroyed()) {
+          checkInWindow.setClosable(true);
+          checkInWindow.destroy();
+        }
         app.quit();
       },
     },
@@ -1807,6 +1974,9 @@ function isTrustedWindowSender(event) {
     return true;
   }
   if (alertWindow && !alertWindow.isDestroyed() && event.sender === alertWindow.webContents) {
+    return true;
+  }
+  if (checkInWindow && !checkInWindow.isDestroyed() && event.sender === checkInWindow.webContents) {
     return true;
   }
   return false;
@@ -1917,6 +2087,35 @@ app.whenReady().then(async () => {
     if (!isTrustedWindowSender(evt)) return;
     hideNativeFloatingAlert();
   });
+  ipcMain.on('rafiq:show-prayer-checkin', (evt, payload) => {
+    if (!isMainSender(evt)) return;
+    showNativePrayerCheckIn(payload);
+  });
+  ipcMain.on('rafiq:hide-prayer-checkin', (evt) => {
+    if (!isTrustedWindowSender(evt)) return;
+    hideNativePrayerCheckIn();
+  });
+  ipcMain.on('rafiq:prayer-checkin-response', (evt, rawRes) => {
+    if (!checkInWindow || checkInWindow.isDestroyed() || evt.sender !== checkInWindow.webContents) {
+      return;
+    }
+    const validPrayers = new Set(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+    const prayerId = String((rawRes && rawRes.prayerId) || '').trim();
+    const dateKey = String((rawRes && rawRes.dateKey) || '').slice(0, 20);
+    const answer =
+      rawRes && (rawRes.answer === 'prayed' || rawRes.answer === 'not-yet')
+        ? rawRes.answer
+        : null;
+    hideNativePrayerCheckIn();
+    if (!answer || !validPrayers.has(prayerId) || !dateKey) return;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('rafiq:prayer-checkin-response', {
+        prayerId,
+        dateKey,
+        answer,
+      });
+    }
+  });
   ipcMain.on('rafiq:engage-lock', (evt) => {
     if (!isMainSender(evt)) return;
     engageWindowsFullscreenLock();
@@ -1978,10 +2177,12 @@ app.whenReady().then(async () => {
   screen.on('display-metrics-changed', () => {
     centerGadgetWindow();
     positionFloatingAlertWindow();
+    positionPrayerCheckInWindow();
   });
 });
 
 app.on('will-quit', () => {
+  hideNativePrayerCheckIn();
   unregisterLockShortcuts();
   if (lockReleaseHideTimer) clearTimeout(lockReleaseHideTimer);
   clearAudioLockTimers();

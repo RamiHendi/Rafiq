@@ -1,4 +1,4 @@
-import { ArrowUpCircle, Download, Menu, Moon, Sun } from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, Download, Menu, Moon, Sun } from 'lucide-react';
 import { NavSection } from '../types/prayer';
 import { GitHubUpdateInfo } from '../utils/updateChecker';
 
@@ -91,7 +91,7 @@ export function TopBar({
           </button>
         )}
 
-        {availableUpdate?.hasUpdate && (
+        {availableUpdate?.hasUpdate ? (
           <a
             href={availableUpdate.releaseUrl}
             target="_blank"
@@ -103,11 +103,21 @@ export function TopBar({
               }
             }}
             title={`Download Rafiq v${availableUpdate.latestVersion} from GitHub Releases`}
-            className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-amber-400/70 dark:border-[#C8A24E]/60 bg-amber-50 hover:bg-amber-100/90 dark:bg-[#C8A24E]/15 dark:hover:bg-[#C8A24E]/25 text-amber-900 dark:text-[#E2C275] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8A24E]"
+            className="update-available-glow h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-red-400/80 dark:border-red-400/70 bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
           >
             <ArrowUpCircle className="w-4 h-4 shrink-0" />
-            <span>New Updated Version {availableUpdate.latestVersion}</span>
+            <span>New Version Available {availableUpdate.latestVersion}</span>
           </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-emerald-600/35 dark:border-emerald-400/35 bg-emerald-600/12 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-default select-none"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>Up to date</span>
+          </button>
         )}
 
         <button

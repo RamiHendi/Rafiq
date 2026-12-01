@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rafiqDesktop', {
   isElectron: true,
   getInitialSettings: () => ipcRenderer.invoke('rafiq:get-initial-settings'),
+  getAppInfo: () => ipcRenderer.invoke('rafiq:get-app-info'),
+  checkForUpdates: (repoOverride) => ipcRenderer.invoke('rafiq:check-for-updates', repoOverride),
+  openExternalUrl: (url) => ipcRenderer.invoke('rafiq:open-external-url', url),
   detectWindowsLocation: (options) => ipcRenderer.invoke('rafiq:detect-windows-location', options),
   getSystemActivity: (gpuThreshold) => ipcRenderer.invoke('rafiq:get-system-activity', gpuThreshold),
   pauseExternalMedia: () => ipcRenderer.invoke('rafiq:pause-external-media'),

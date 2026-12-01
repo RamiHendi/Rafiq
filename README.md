@@ -3,7 +3,7 @@
 Rafiq is an open-source Windows prayer companion featuring accurate local prayer times, Hijri calendar, Morning & Night Azkar, 48 phrase-synced Azan recordings, fullscreen pre-prayer reminders, and a distraction-free prayer lock screen.
 
 Pre-configured for:
-- **Location**: Cairo, Egypt
+- **Location**: Cairo, Egypt (30.1295, 31.3103)
 - **Calculation Method**: Egyptian (Shafi Asr)
 - **Pre-Prayer Lock**: 10 minutes before each prayer
 - **Unlock Confirmation**: `الحمد لله على نعمة الصلاة`
@@ -13,7 +13,18 @@ Pre-configured for:
 1. Install **Node.js 20+** from https://nodejs.org (if not already installed).
 2. Extract this folder anywhere on your PC.
 3. **To run Rafiq immediately**: Double-click **`run-rafiq.bat`** (or run `npm install && npm start`).
-4. **To build the standalone Windows installer (`release/Rafiq.exe`)**: Double-click **`build-windows.bat`** (or run `npm run build:web && npm run build:win`).
+4. **To build the standalone Windows installer (`release/Rafiq-Setup-<version>.exe`)**: Double-click **`build-windows.bat`** (or run `npm run build:web && npm run build:win`).
+
+## Automatic GitHub Releases
+
+This repository includes `.github/workflows/release.yml`. Whenever you push a version tag (for example `v2.2.0`), GitHub Actions automatically builds `Rafiq-Setup-<version>.exe` on Windows and attaches it to a new GitHub Release:
+
+```bash
+git tag v2.2.0
+git push origin v2.2.0
+```
+
+You can also trigger a build manually anytime from the **Actions** tab using **Run workflow**.
 
 ## Resource, Size, Security & Privacy Optimizations
 - **0% GPU Usage**: Disables GPU process & VRAM allocation so games and 3D renders keep 100% GPU performance.

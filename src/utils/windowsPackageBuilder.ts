@@ -5,6 +5,7 @@ export interface WindowsPackageFiles {
   'vite.config.mjs': string;
   '.gitignore': string;
   '.github/workflows/release.yml': string;
+  'build/installer.nsh': string;
   'electron/main.js': string;
   'electron/preload.js': string;
   'electron/gadget.html': string;
@@ -21,6 +22,7 @@ export function generateWindowsElectronFiles(_settings: AppSettings): WindowsPac
     'vite.config.mjs': '',
     '.gitignore': '',
     '.github/workflows/release.yml': '',
+    'build/installer.nsh': '',
     'electron/main.js': '',
     'electron/preload.js': '',
     'electron/gadget.html': '',

@@ -20,8 +20,8 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Step 3/3: Packaging Rafiq.exe installer...
+echo Step 3/3: Packaging Rafiq Windows installer...
 call npm run build:win
 echo.
-echo Done! Your installer is ready at release\Rafiq.exe
+echo Done! Your installer is ready inside the release\ folder (Rafiq-Setup-*.exe)
 pause

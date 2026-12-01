@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-01
+
+### Added
+- **Automatic GitHub Release Update Checker**: Automatically checks GitHub Releases for newer versions and shows a clickable `New Updated Version [Version Number]` banner in the top bar directly to the left of the theme toggle button that opens the exact GitHub release page in your default browser.
+- **Single-Instance Windows Upgrade Installer**: Added custom NSIS upgrade handling (`build/installer.nsh`) and versioned installer naming (`Rafiq-Setup-<version>.exe`) so running a newer installer detects an existing Rafiq installation, closes any running tray instance, replaces the old version while preserving all user settings and prayer history, and finishes installing in one uninterrupted installer session.
+
+### Changed
+- **Fullscreen Lock Screen Typography & Viewport Fit**: Removed scrollbars during fullscreen lock mode and utilized available vertical space to enlarge the prayer name and live Azan text while preserving balanced spacing across desktop displays.
+
+### Fixed
+- **Fullscreen Game Audio Muting During Azan & Lock**: Upgraded Windows Core Audio (WASAPI) session muting with a pre-compiled cached audio helper DLL, dual mute and zero-volume enforcement across all active and default audio endpoints, and a continuous lock-screen guard so fullscreen game music stays completely silent during Azan and restores cleanly on unlock.
+- **Prayer Completion Marking on Unlock**: Fixed date rollover and persistence handling so clicking `الحمد لله على نعمة الصلاة` reliably marks the prayer as Prayed even after staying in the system tray overnight.
+
 ## [2.1.0] - 2026-11-29
 
 ### Added

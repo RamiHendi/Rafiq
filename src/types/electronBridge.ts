@@ -42,9 +42,22 @@ export interface MediaPauseResult {
   mutedApps?: string[];
 }
 
+export interface UpdateCheckResult {
+  ok: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  hasUpdate?: boolean;
+  releaseUrl?: string;
+  releaseName?: string;
+  githubRepo?: string;
+}
+
 export interface RafiqDesktopBridge {
   isElectron: true;
   getInitialSettings: () => Promise<Partial<AppSettings> | null>;
+  getAppInfo?: () => Promise<{ version: string; githubRepo: string }>;
+  checkForUpdates?: (repoOverride?: string) => Promise<UpdateCheckResult>;
+  openExternalUrl?: (url: string) => Promise<boolean>;
   detectWindowsLocation: (options?: {
     allowNetworkFallback?: boolean;
   }) => Promise<WindowsLocationResult>;

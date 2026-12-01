@@ -1,9 +1,10 @@
 {
   "name": "rafiq",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "license": "GPL-3.0-or-later",
   "author": "Rafiq",
   "description": "Rafiq",
+  "rafiqGithubRepo": "",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite --config vite.config.mjs",
@@ -56,11 +57,14 @@
       "requestedExecutionLevel": "asInvoker"
     },
     "nsis": {
-      "artifactName": "Rafiq.exe",
+      "artifactName": "Rafiq-Setup-${version}.exe",
       "shortcutName": "Rafiq",
       "uninstallDisplayName": "Rafiq",
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "runAfterFinish": true

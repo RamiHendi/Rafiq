@@ -38,6 +38,7 @@ import {
 } from './types/prayer';
 import './types/electronBridge';
 import { azanAudioEngine, AzanPlaybackSnapshot } from './utils/azanAudioEngine';
+import { checkGitHubReleaseUpdate, GitHubUpdateInfo } from './utils/updateChecker';
 import {
   computeDailySchedule,
   computeNextPrayerInfo,
@@ -197,6 +198,7 @@ export default function App() {
   );
   const [isGadgetExpanded, setIsGadgetExpanded] = useState<boolean>(false);
   const [downloadingWindowsPackage, setDownloadingWindowsPackage] = useState<boolean>(false);
+  const [availableUpdate, setAvailableUpdate] = useState<GitHubUpdateInfo | null>(null);
 
   const dismissedScheduledKeysRef = useRef<Set<string>>(new Set());
   const earlyAlertedKeysRef = useRef<Set<string>>(new Set());
@@ -207,6 +209,7 @@ export default function App() {
   const lastGadgetSyncJsonRef = useRef<string>('');
   const lastAppliedThemeRef = useRef<'light' | 'dark'>(settings.theme);
   const themeTransitionTimerRef = useRef<number | null>(null);
+  const lastUpdateCheckAtRef = useRef<number>(0);
   const isDesktopApp =
     typeof window !== 'undefined' && Boolean(window.rafiqDesktop?.isElectron);
 
@@ -268,6 +271,45 @@ export default function App() {
       azanAudioEngine.stop();
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+    const runUpdateCheck = () => {
+      lastUpdateCheckAtRef.current = Date.now();
+      void checkGitHubReleaseUpdate().then((info) => {
+        if (!cancelled && info?.hasUpdate) {
+          setAvailableUpdate(info);
+        }
+      });
+    };
+
+    const initialTimer = window.setTimeout(runUpdateCheck, 4000);
+    const periodicTimer = window.setInterval(runUpdateCheck, CHECK_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initialTimer);
+      window.clearInterval(periodicTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isWindowVisible) return;
+    const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    if (
+      lastUpdateCheckAtRef.current > 0 &&
+      Date.now() - lastUpdateCheckAtRef.current >= CHECK_INTERVAL_MS
+    ) {
+      lastUpdateCheckAtRef.current = Date.now();
+      void checkGitHubReleaseUpdate().then((info) => {
+        if (info?.hasUpdate) {
+          setAvailableUpdate(info);
+        }
+      });
+    }
+  }, [isWindowVisible]);
 
   useEffect(() => {
     const handleFirstGesture = () => {
@@ -416,10 +458,11 @@ export default function App() {
         window.rafiqDesktop?.isElectron &&
         window.rafiqDesktop.pauseExternalMedia
       ) {
-        window.rafiqDesktop
-          .pauseExternalMedia()
-          .catch(() => undefined)
-          .finally(() => startPlayback());
+        const pausePromise = window.rafiqDesktop.pauseExternalMedia().catch(() => undefined);
+        const waitCap = new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 2500);
+        });
+        Promise.race([pausePromise, waitCap]).finally(() => startPlayback());
       } else {
         startPlayback();
       }
@@ -485,28 +528,54 @@ export default function App() {
     azanAudioEngine.stop();
     exitFullscreenSafe();
 
+    const nowDate = new Date();
+    const currentDateKey = getLocalDateKey(nowDate);
     const prayerId = lockSession.prayerId;
     dismissedScheduledKeysRef.current.add(`${dateKey}:${prayerId}`);
-    setPrayerLog((prev) => ({
-      ...prev,
-      completed: {
-        ...prev.completed,
-        [prayerId]: new Date().toISOString(),
-      },
-    }));
+    dismissedScheduledKeysRef.current.add(`${currentDateKey}:${prayerId}`);
 
+    setPrayerLog((prev) => {
+      const baseCompleted = prev.dateKey === currentDateKey ? prev.completed : {};
+      const nextLog: PrayerLogRecord = {
+        dateKey: currentDateKey,
+        completed: {
+          ...baseCompleted,
+          [prayerId]: nowDate.toISOString(),
+        },
+      };
+      try {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
+      } catch {
+
+      }
+      return nextLog;
+    });
+
+    setNow(nowDate);
     setLockSession(null);
   }, [dateKey, exitFullscreenSafe, lockSession]);
 
   const handleTogglePrayerCompleted = useCallback((id: ObligatoryPrayerId) => {
+    const nowDate = new Date();
+    const currentDateKey = getLocalDateKey(nowDate);
     setPrayerLog((prev) => {
-      const nextCompleted = { ...prev.completed };
+      const nextCompleted =
+        prev.dateKey === currentDateKey ? { ...prev.completed } : {};
       if (nextCompleted[id]) {
         delete nextCompleted[id];
       } else {
-        nextCompleted[id] = new Date().toISOString();
+        nextCompleted[id] = nowDate.toISOString();
       }
-      return { ...prev, completed: nextCompleted };
+      const nextLog: PrayerLogRecord = {
+        dateKey: currentDateKey,
+        completed: nextCompleted,
+      };
+      try {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(nextLog));
+      } catch {
+
+      }
+      return nextLog;
     });
   }, []);
 
@@ -842,6 +911,14 @@ export default function App() {
             }))
           }
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          availableUpdate={availableUpdate}
+          onOpenUpdateRelease={
+            isDesktopApp && window.rafiqDesktop?.openExternalUrl
+              ? (url) => {
+                  void window.rafiqDesktop?.openExternalUrl?.(url);
+                }
+              : undefined
+          }
           onDownloadWindowsPackage={
             !isDesktopApp && import.meta.env.VITE_HIDE_WINDOWS_EXPORT !== 'true'
               ? handleDownloadWindowsPackage

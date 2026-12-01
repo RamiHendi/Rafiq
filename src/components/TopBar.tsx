@@ -1,12 +1,14 @@
-import { Download, Menu, Moon, Sun } from 'lucide-react';
+import { ArrowUpCircle, Download, Menu, Moon, Sun } from 'lucide-react';
 import { NavSection } from '../types/prayer';
+import { GitHubUpdateInfo } from '../utils/updateChecker';
 
 interface TopBarProps {
   activeSection: NavSection;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenMobileMenu: () => void;
-
+  availableUpdate?: GitHubUpdateInfo | null;
+  onOpenUpdateRelease?: (url: string) => void;
   onDownloadWindowsPackage?: () => void;
   downloadingWindowsPackage?: boolean;
 }
@@ -27,6 +29,8 @@ export function TopBar({
   theme,
   onToggleTheme,
   onOpenMobileMenu,
+  availableUpdate,
+  onOpenUpdateRelease,
   onDownloadWindowsPackage,
   downloadingWindowsPackage = false,
 }: TopBarProps) {
@@ -85,6 +89,25 @@ export function TopBar({
               {downloadingWindowsPackage ? 'Packaging...' : 'Download Windows Package (.zip)'}
             </span>
           </button>
+        )}
+
+        {availableUpdate?.hasUpdate && (
+          <a
+            href={availableUpdate.releaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              if (onOpenUpdateRelease) {
+                e.preventDefault();
+                onOpenUpdateRelease(availableUpdate.releaseUrl);
+              }
+            }}
+            title={`Download Rafiq v${availableUpdate.latestVersion} from GitHub Releases`}
+            className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-amber-400/70 dark:border-[#C8A24E]/60 bg-amber-50 hover:bg-amber-100/90 dark:bg-[#C8A24E]/15 dark:hover:bg-[#C8A24E]/25 text-amber-900 dark:text-[#E2C275] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8A24E]"
+          >
+            <ArrowUpCircle className="w-4 h-4 shrink-0" />
+            <span>New Updated Version {availableUpdate.latestVersion}</span>
+          </a>
         )}
 
         <button

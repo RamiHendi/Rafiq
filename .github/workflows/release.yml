@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version tag (e.g. v2.1.0)'
+        description: 'Release version tag (e.g. v2.2.0)'
         required: true
-        default: 'v2.1.0'
+        default: 'v2.2.0'
 
 permissions:
   contents: write
@@ -29,17 +29,59 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Stamp release version & GitHub repository metadata
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const cleanVer = (process.env.RELEASE_TAG || '').replace(/^v/i, '').trim();
+            if (/^\d+\.\d+\.\d+/.test(cleanVer)) pkg.version = cleanVer;
+            if (process.env.GITHUB_REPO) pkg.rafiqGithubRepo = process.env.GITHUB_REPO;
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+
       - name: Build web bundle
         run: npm run build:web
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          VITE_APP_VERSION: ${{ inputs.tag || github.ref_name }}
 
-      - name: Build Rafiq.exe installer
+      - name: Build Rafiq Windows installer
         run: npm run build:win -- --publish never
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
           name: Rafiq-Windows-Installer
-          path: release/Rafiq.exe
+          path: release/Rafiq-Setup-*.exe
+
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const ver = (process.env.RELEASE_TAG || '').replace(/^v/i, '');
+            const lines = fs.existsSync('CHANGELOG.md') ? fs.readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/) : [];
+            const start = lines.findIndex((l) => l.startsWith('## [' + ver + ']'));
+            let body = '';
+            if (start !== -1) {
+              const end = lines.findIndex((l, i) => i > start && l.startsWith('## ['));
+              body = lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim();
+            }
+            if (body) {
+              fs.writeFileSync('release-notes.md', body + '\n');
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=release-notes.md\n');
+            } else {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=\n');
+            }
+          "
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -47,5 +89,6 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: Rafiq ${{ inputs.tag || github.ref_name }}
-          files: release/Rafiq.exe
+          body_path: ${{ steps.changelog.outputs.body_path }}
+          files: release/Rafiq-Setup-*.exe
           generate_release_notes: true

@@ -5,7 +5,7 @@
 Rafiq is an open-source Windows prayer companion featuring accurate local prayer times, Hijri calendar, Morning & Night Azkar, 48 phrase-synced Azan recordings, fullscreen pre-prayer reminders, and a distraction-free prayer lock screen.
 
 Pre-configured for:
-- **Location**: Cairo, Egypt (30.1295, 31.3103)
+- **Location**: Cairo, Egypt
 - **Calculation Method**: Egyptian (Shafi Asr)
 - **Pre-Prayer Lock**: 10 minutes before each prayer
 - **Unlock Confirmation**: `الحمد لله على نعمة الصلاة`

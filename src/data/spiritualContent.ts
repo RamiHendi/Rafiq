@@ -59,7 +59,7 @@ export const PRAYER_SUNNAH_GUIDE: Record<ObligatoryPrayerId, PrayerSunnahInfo> =
     titleAr: 'سنة صلاة المغرب',
     beforeAr: 'ركعتان خفيفتان قبل الفرض (مستحبة لمن شاء)',
     afterAr: 'ركعتان مؤكدتان بعد الفرض',
-    virtueAr: '«صَلُّوا قَبْلَ صَلَاةِ الْمَغْرِبِ رَكْعَتَيْنِ... لِمَنْ شَاءَ» + ركعتان راتبة بعدها',
+    virtueAr: '«صَلُّوا قَبْلَ صَلَاةِ الْمَغْرِبِ» — قَالَ فِي الثَّالِثَةِ: «لِمَنْ شَاءَ» · وركعتان راتبتان بعدها',
     summaryEn: '2 light optional rak‘ahs before Maghrib, and 2 confirmed Sunnah rak‘ahs after.',
     reference: 'Sahih al-Bukhari 1183',
   },
@@ -201,7 +201,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُمَّ إِنِّي عَبْدُكَ، وَابْنُ عَبْدِكَ، وَابْنُ أَمَتِكَ، نَاصِيَتِي بِيَدِكَ، مَاضٍ فِيَّ حُكْمُكَ، عَدْلٌ فِيَّ قَضَاؤُكَ، أَسْأَلُكَ بِكُلِّ اسْمٍ هُوَ لَكَ سَمَّيْتَ بِهِ نَفْسَكَ أَوْ عَلَّمْتَهُ أَحَدًا مِنْ خَلْقِكَ أَوْ أَنْزَلْتَهُ فِي كِتَابِكَ أَوِ اسْتَأْثَرْتَ بِهِ فِي عِلْمِ الْغَيْبِ عِنْدَكَ، أَنْ تَجْعَلَ الْقُرْآنَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي',
     english:
-      'O Allah, I am Your servant, child of Your servants. My forelock is in Your hand; Your command over me is forever executed and Your decree over me is just. I ask You by every Name belonging to You to make the Quran the spring of my heart, the light of my chest, the banisher of my sadness, and the reliever of my distress.',
+      'O Allah, I am Your servant, son of Your servant and son of Your maidservant. My forelock is in Your hand; Your command over me is forever executed and Your decree over me is just. I ask You by every Name belonging to You which You have named Yourself with, or taught to any of Your creation, or revealed in Your Book, or preserved in the knowledge of the unseen with You, that You make the Quran the spring of my heart, the light of my chest, the banisher of my sadness, and the reliever of my distress.',
     reference: 'مسند أحمد 3712 (صحيح) · Musnad Ahmad 3712',
   },
   {
@@ -241,7 +241,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي، وَاحْفَظْنِي مِنْ بَيْنِ يَدَيَّ وَمِنْ خَلْفِي وَعَنْ يَمِينِي وَعَنْ شِمَالِي وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي',
     english:
-      'O Allah, I ask You for pardon and well-being in this life and the next, in my religion, my worldly affairs, my family, and my wealth. Conceal my faults, calm my fears, and protect me from before me, behind me, my right, my left, and above me.',
+      'O Allah, I ask You for pardon and well-being in this life and the next, in my religion, my worldly affairs, my family, and my wealth. Conceal my faults, calm my fears, protect me from before me, behind me, my right, my left, and above me, and I seek refuge in Your greatness from being seized unexpectedly from beneath me.',
     reference: 'سنن أبي داود 5074 · Sunan Abi Dawud 5074',
   },
   {
@@ -289,9 +289,9 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophetic',
     titleAr: 'دعاء الاستخارة المبارك',
     arabic:
-      'اللَّهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ، وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ، فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ، وَتَعْلَمُ وَلَا أَعْلَمُ، وَأَنْتَ عَلَّامُ الْغُيُوبِ، اللَّهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هَٰذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هَٰذَا الْأَمْرَ شَرٌّ لِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ وَاقْدُرْ لِيَ الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ',
+      'اللَّهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ، وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ، فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ، وَتَعْلَمُ وَلَا أَعْلَمُ، وَأَنْتَ عَلَّامُ الْغُيُوبِ، اللَّهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هَٰذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هَٰذَا الْأَمْرَ شَرٌّ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ وَاقْدُرْ لِيَ الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ',
     english:
-      'O Allah, I seek Your guidance through Your knowledge, and Your strength through Your power, and I ask You from Your immense favor; for You have power and I do not, You know and I do not, and You are the Knower of the unseen. Ordain for me the good wherever it may be, ease it for me, bless it, and make me content with it.',
+      'O Allah, I seek Your guidance through Your knowledge, and Your strength through Your power, and I ask You from Your immense favor; for You have power and I do not, You know and I do not, and You are the Knower of the unseen. O Allah, if You know this matter is good for me in my religion, my livelihood, and the outcome of my affairs, then ordain it for me, make it easy for me, and bless it for me. And if You know this matter is harmful for me in my religion, my livelihood, and the outcome of my affairs, then turn it away from me and turn me away from it, ordain for me the good wherever it may be, and make me content with it.',
     reference: 'صحيح البخاري 1166 · Sahih al-Bukhari 1166',
   },
   {
@@ -301,7 +301,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُمَّ اهْدِنِي فِيمَنْ هَدَيْتَ، وَعَافِنِي فِيمَنْ عَافَيْتَ، وَتَوَلَّنِي فِيمَنْ تَوَلَّيْتَ، وَبَارِكْ لِي فِيمَا أَعْطَيْتَ، وَقِنِي شَرَّ مَا قَضَيْتَ، فَإِنَّكَ تَقْضِي وَلَا يُقْضَى عَلَيْكَ، وَإِنَّهُ لَا يَذِلُّ مَنْ وَالَيْتَ، وَلَا يَعِزُّ مَنْ عَادَيْتَ، تَبَارَكْتَ رَبَّنَا وَتَعَالَيْتَ',
     english:
-      'O Allah, guide me among those You have guided, grant me well-being among those You have granted well-being, take me into Your care among those You have taken into Your care, bless me in what You have given, and protect me from the evil of what You have decreed. Blessed and Exalted are You, our Lord.',
+      'O Allah, guide me among those You have guided, grant me well-being among those You have granted well-being, take me into Your care among those You have taken into Your care, bless me in what You have given, and protect me from the evil of what You have decreed. Indeed, You decree and none can decree over You; surely he whom You befriend is never humiliated, and he whom You take as an enemy is never honored. Blessed and Exalted are You, our Lord.',
     reference: 'سنن أبي داود 1425 · Sunan Abi Dawud 1425',
   },
   {
@@ -378,9 +378,9 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophetic',
     titleAr: 'دعاء الخشية والرضا والعيش الهنيء',
     arabic:
-      'اللَّهُمَّ إِنِّي أَسْأَلُكَ خَشْيَتَكَ فِي الْغَيْبِ وَالشَّهَادَةِ، وَأَسْأَلُكَ كَلِمَةَ الْحَقِّ فِي الرِّضَا وَالْغَضَبِ، وَأَسْأَلُكَ الْقَصْدَ فِي الْفَقْرِ وَالْغِنَى، وَأَسْأَلُكَ نَعِيمًا لَا يَنْفَدُ، وَأَسْأَلُكَ قُرَّةَ عَيْنٍ لَا تَنْقَطِعُ، وَأَسْأَلُكَ الرِّضَاءَ بَعْدَ الْقَضَاءِ، وَأَسْأَلُكَ لَذَّةَ النَّظَرِ إِلَى وَجْهِكَ وَالشَّوْقَ إِلَى لِقَائِكَ',
+      'اللَّهُمَّ إِنِّي أَسْأَلُكَ خَشْيَتَكَ فِي الْغَيْبِ وَالشَّهَادَةِ، وَأَسْأَلُكَ كَلِمَةَ الْحَقِّ فِي الرِّضَا وَالْغَضَبِ، وَأَسْأَلُكَ الْقَصْدَ فِي الْفَقْرِ وَالْغِنَى، وَأَسْأَلُكَ نَعِيمًا لَا يَنْفَدُ، وَأَسْأَلُكَ قُرَّةَ عَيْنٍ لَا تَنْقَطِعُ، وَأَسْأَلُكَ الرِّضَاءَ بَعْدَ الْقَضَاءِ، وَأَسْأَلُكَ بَرْدَ الْعَيْشِ بَعْدَ الْمَوْتِ، وَأَسْأَلُكَ لَذَّةَ النَّظَرِ إِلَى وَجْهِكَ وَالشَّوْقَ إِلَى لِقَائِكَ فِي غَيْرِ ضَرَّاءَ مُضِرَّةٍ وَلَا فِتْنَةٍ مُضِلَّةٍ',
     english:
-      'O Allah, I ask You for fear of You in private and public, the word of truth in contentment and anger, moderation in poverty and wealth, unending bliss, everlasting comfort of the eyes, contentment after decree, and the joy of gazing upon Your Face.',
+      'O Allah, I ask You for fear of You in private and public, the word of truth in contentment and anger, moderation in poverty and wealth, unending bliss, everlasting comfort of the eyes, contentment after decree, a pleasant life after death, the joy of gazing upon Your Face, and longing to meet You without harmful adversity or misleading trial.',
     reference: 'سنن النسائي 1305 · Sunan an-Nasa’i 1305',
   },
   {
@@ -426,9 +426,9 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophetic',
     titleAr: 'دعاء الخشية واليقين والعافية',
     arabic:
-      'اللَّهُمَّ اقْسِمْ لَنَا مِنْ خَشْيَتِكَ مَا يَحُولُ بَيْنَنَا وَبَيْنَ مَعَاصِيكَ، وَمِنْ طَاعَتِكَ مَا تُبَلِّغُنَا بِهِ جَنَّتَكَ، وَمِنَ الْيَقِينِ مَا تُهَوِّنُ بِهِ عَلَيْنَا مُصِيبَاتِ الدُّنْيَا، وَمَتِّعْنَا بِأَسْمَاعِنَا وَأَبْصَارِنَا وَقُوَّتِنَا مَا أَحْيَيْتَنَا، وَلَا تَجْعَلْ مُصِيبَتَنَا فِي دِينِنَا، وَلَا تَجْعَلِ الدُّنْيَا أَكْبَرَ هَمِّنَا',
+      'اللَّهُمَّ اقْسِمْ لَنَا مِنْ خَشْيَتِكَ مَا يَحُولُ بَيْنَنَا وَبَيْنَ مَعَاصِيكَ، وَمِنْ طَاعَتِكَ مَا تُبَلِّغُنَا بِهِ جَنَّتَكَ، وَمِنَ الْيَقِينِ مَا تُهَوِّنُ بِهِ عَلَيْنَا مُصِيبَاتِ الدُّنْيَا، وَمَتِّعْنَا بِأَسْمَاعِنَا وَأَبْصَارِنَا وَقُوَّتِنَا مَا أَحْيَيْتَنَا، وَلَا تَجْعَلْ مُصِيبَتَنَا فِي دِينِنَا، وَلَا تَجْعَلِ الدُّنْيَا أَكْبَرَ هَمِّنَا وَلَا مَبْلَغَ عِلْمِنَا',
     english:
-      'O Allah, apportion for us fear of You that keeps us from disobeying You, obedience to You that leads us to Your Paradise, and certainty that makes worldly hardships easy. Do not place our affliction in our religion, nor make this world our greatest concern.',
+      'O Allah, apportion for us fear of You that keeps us from disobeying You, obedience to You that leads us to Your Paradise, and certainty that makes worldly hardships easy. Grant us enjoyment of our hearing, our sight, and our strength as long as You keep us alive. Do not place our affliction in our religion, nor make this world our greatest concern or the extent of our knowledge.',
     reference: 'جامع الترمذي 3502 · Jami at-Tirmidhi 3502',
   },
   {
@@ -454,7 +454,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى لِي، وَانْصُرْنِي عَلَى مَنْ بَغَى عَلَيَّ، رَبِّ اجْعَلْنِي لَكَ شَكَّارًا، لَكَ ذَكَّارًا، لَكَ رَهَّابًا، لَكَ مِطْوَاعًا، إِلَيْكَ مُخْبِتًا أَوَّاهًا مُنِيبًا',
     english:
-      'My Lord, aid me and do not aid against me, grant me victory and do not grant victory against me, guide me and make guidance easy for me. Make me ever-grateful to You, ever-mindful of You, obedient and humbly turning back to You.',
+      'My Lord, aid me and do not aid against me, grant me victory and do not grant victory against me, plan for me and do not plan against me, guide me and make guidance easy for me, and grant me victory over those who transgress against me. My Lord, make me ever-grateful to You, ever-mindful of You, deeply reverent of You, obedient to You, humble before You, sighing in devotion, and turning back to You in repentance.',
     reference: 'جامع الترمذي 3551 · Jami at-Tirmidhi 3551',
   },
   {
@@ -482,7 +482,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ أَنْ أَضِلَّ أَوْ أُضَلَّ، أَوْ أَزِلَّ أَوْ أُزَلَّ، أَوْ أَظْلِمَ أَوْ أُظْلَمَ، أَوْ أَجْهَلَ أَوْ يُجْهَلَ عَلَيَّ',
     english:
-      'In the Name of Allah, I place my trust in Allah, and there is no power nor might except through Allah. O Allah, I seek refuge in You lest I stray or be led astray, slip or be made to slip, wrong or be wronged.',
+      'In the Name of Allah, I place my trust in Allah, and there is no power nor might except through Allah. O Allah, I seek refuge in You lest I stray or be led astray, slip or be made to slip, wrong or be wronged, or act foolishly or have folly acted against me.',
     reference: 'سنن أبي داود 5094-5095 · Sunan Abi Dawud 5094',
   },
   {
@@ -492,15 +492,15 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ، اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَٰذَا الْبِرَّ وَالتَّقْوَى، وَمِنَ الْعَمَلِ مَا تَرْضَى، اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَٰذَا وَاطْوِ عَنَّا بُعْدَهُ',
     english:
-      'Allah is Greatest (3×). Glory to Him who subjected this to us, and to our Lord we shall return. O Allah, we ask You on this journey for righteousness, piety, and deeds pleasing to You; ease our journey and shorten its distance for us.',
+      'Allah is Greatest (3×). Glory be to Him who has subjected this to us, though we could never have subdued it by ourselves, and indeed to our Lord we shall return. O Allah, we ask You on this journey for righteousness, piety, and deeds pleasing to You; ease our journey and shorten its distance for us.',
     reference: 'صحيح مسلم 1342 · Sahih Muslim 1342',
   },
   {
     id: 'prophetic-45',
     category: 'prophetic',
     titleAr: 'دعاء نزول المطر',
-    arabic: 'اللَّهُمَّ صَيِّبًا نَافِعًا، مُطِرْنَا بِفَضْلِ اللَّهِ وَرَحْمَتِهِ',
-    english: 'O Allah, make it a beneficial downpour. We have been blessed with rain by the grace and mercy of Allah.',
+    arabic: 'اللَّهُمَّ صَيِّبًا نَافِعًا · مُطِرْنَا بِفَضْلِ اللَّهِ وَرَحْمَتِهِ',
+    english: 'O Allah, make it a beneficial downpour (when rain falls) · We have been blessed with rain by the grace and mercy of Allah (after rain).',
     reference: 'صحيح البخاري 1032 و 846 · Sahih al-Bukhari 1032',
   },
   {
@@ -538,7 +538,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophetic',
     titleAr: 'دعاء الاستيقاظ من النوم',
     arabic: 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ',
-    english: 'All praise is due to Allah who gave us life after causing us to sleep, and unto Him is the resurrection.',
+    english: 'All praise is due to Allah who gave us life after causing us to die (sleep), and unto Him is the resurrection.',
     reference: 'صحيح البخاري 6312 · Sahih al-Bukhari 6312',
   },
   {
@@ -592,7 +592,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُمَّ لَكَ أَسْلَمْتُ، وَبِكَ آمَنْتُ، وَعَلَيْكَ تَوَكَّلْتُ، وَإِلَيْكَ أَنَبْتُ، وَبِكَ خَاصَمْتُ، اللَّهُمَّ إِنِّي أَعُوذُ بِعِزَّتِكَ لَا إِلَٰهَ إِلَّا أَنْتَ أَنْ تُضِلَّنِي، أَنْتَ الْحَيُّ الَّذِي لَا يَمُوتُ وَالْجِنُّ وَالْإِنْسُ يَمُوتُونَ',
     english:
-      'O Allah, to You I have submitted, in You I believe, upon You I rely, to You I turn in repentance. I seek refuge in Your might — none has the right to be worshipped except You — lest You let me go astray; You are the Ever-Living who never dies.',
+      'O Allah, to You I have submitted, in You I believe, upon You I rely, to You I turn in repentance, and by Your help I contend. O Allah, I seek refuge in Your might — none has the right to be worshipped except You — lest You let me go astray; You are the Ever-Living who never dies, while jinn and mankind die.',
     reference: 'صحيح مسلم 2717 · Sahih Muslim 2717',
   },
   {
@@ -602,7 +602,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'اللَّهُمَّ رَبَّ جِبْرَائِيلَ وَمِيكَائِيلَ وَإِسْرَافِيلَ، فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ، عَالِمَ الْغَيْبِ وَالشَّهَادَةِ، أَنْتَ تَحْكُمُ بَيْنَ عِبَادِكَ فِيمَا كَانُوا فِيهِ يَخْتَلِفُونَ، اهْدِنِي لِمَا اخْتُلِفَ فِيهِ مِنَ الْحَقِّ بِإِذْنِكَ إِنَّكَ تَهْدِي مَنْ تَشَاءُ إِلَى صِرَاطٍ مُسْتَقِيمٍ',
     english:
-      'O Allah, Lord of Jibril, Mika’il, and Israfil, Creator of the heavens and the earth, Knower of the unseen and seen, guide me by Your permission to the truth in that wherein people differed; indeed You guide whom You will to a straight path.',
+      'O Allah, Lord of Jibril, Mika’il, and Israfil, Creator of the heavens and the earth, Knower of the unseen and the seen, You judge between Your servants concerning that over which they used to differ; guide me by Your permission to the truth in that wherein people differed. Indeed, You guide whom You will to a straight path.',
     reference: 'صحيح مسلم 770 · Sahih Muslim 770',
   },
 
@@ -631,7 +631,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophets',
     titleAr: 'دعاء سيدنا نوح عليه السلام — للوالدين والمؤمنين',
     arabic:
-      'رَّبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِمَن دَخَلَ بَيْتِيَ مُؤْمِنًا وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ',
+      'رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِمَن دَخَلَ بَيْتِيَ مُؤْمِنًا وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ',
     english:
       'My Lord, forgive me and my parents and whoever enters my house a believer, and the believing men and believing women.',
     reference: 'سورة نوح 28 · Prophet Nuh (AS) — 71:28',
@@ -640,7 +640,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'prophet-nuh-3',
     category: 'prophets',
     titleAr: 'دعاء سيدنا نوح عليه السلام — المنزل المبارك',
-    arabic: 'رَّبِّ أَنزِلْنِي مُنزَلًا مُّبَارَكًا وَأَنتَ خَيْرُ الْمُنزِلِينَ',
+    arabic: 'رَبِّ أَنزِلْنِي مُنزَلًا مُّبَارَكًا وَأَنتَ خَيْرُ الْمُنزِلِينَ',
     english: 'My Lord, let me land at a blessed landing place, and You are the best to accommodate.',
     reference: 'سورة المؤمنون 29 · Prophet Nuh (AS) — 23:29',
   },
@@ -659,7 +659,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'رَبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ ۝ رَبَّنَا وَاجْعَلْنَا مُسْلِمَيْنِ لَكَ وَمِن ذُرِّيَّتِنَا أُمَّةً مُّسْلِمَةً لَّكَ وَأَرِنَا مَنَاسِكَنَا وَتُبْ عَلَيْنَا ۖ إِنَّكَ أَنتَ التَّوَّابُ الرَّحِيمُ',
     english:
-      'Our Lord, accept this from us; indeed You are the Hearing, the Knowing. Make us Muslims in submission to You and from our descendants a Muslim nation, show us our rites and accept our repentance.',
+      'Our Lord, accept this from us; indeed You are the Hearing, the Knowing. Our Lord, make us Muslims in submission to You and from our descendants a Muslim nation, show us our rites, and accept our repentance. Indeed, You are the Accepting of repentance, the Merciful.',
     reference: 'سورة البقرة 127-128 · Prophets Ibrahim & Ismail (AS) — 2:127-128',
   },
   {
@@ -695,9 +695,9 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophets',
     titleAr: 'دعاء سيدنا إبراهيم عليه السلام — التوكل والإنابة',
     arabic:
-      'رَّبَّنَا عَلَيْكَ تَوَكَّلْنَا وَإِلَيْكَ أَنَبْنَا وَإِلَيْكَ الْمَصِيرُ ۝ رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلَّذِينَ كَفَرُوا وَاغْفِرْ لَنَا رَبَّنَا ۖ إِنَّكَ أَنتَ الْعَزِيزُ الْحَكِيمُ',
+      'رَبَّنَا عَلَيْكَ تَوَكَّلْنَا وَإِلَيْكَ أَنَبْنَا وَإِلَيْكَ الْمَصِيرُ ۝ رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلَّذِينَ كَفَرُوا وَاغْفِرْ لَنَا رَبَّنَا ۖ إِنَّكَ أَنتَ الْعَزِيزُ الْحَكِيمُ',
     english:
-      'Our Lord, upon You we have relied, to You we have returned, and to You is the destination. Make us not a trial for those who disbelieve, and forgive us, our Lord.',
+      'Our Lord, upon You we have relied, to You we have returned, and to You is the destination. Our Lord, make us not a trial for those who disbelieve, and forgive us, our Lord. Indeed, You are the Exalted in Might, the Wise.',
     reference: 'سورة الممتحنة 4-5 · Prophet Ibrahim (AS) — 60:4-5',
   },
   {
@@ -813,7 +813,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'أَنتَ وَلِيُّنَا فَاغْفِرْ لَنَا وَارْحَمْنَا ۖ وَأَنتَ خَيْرُ الْغَافِرِينَ ۝ وَاكْتُبْ لَنَا فِي هَٰذِهِ الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ إِنَّا هُدْنَا إِلَيْكَ',
     english:
-      'You are our Protector, so forgive us and have mercy upon us; You are the best of forgivers. And decree for us in this world that which is good and also in the Hereafter.',
+      'You are our Protector, so forgive us and have mercy upon us; You are the best of forgivers. And decree for us in this world that which is good and also in the Hereafter; indeed, we have turned back to You.',
     reference: 'سورة الأعراف 155-156 · Prophet Musa (AS) — 7:155-156',
   },
   {
@@ -827,11 +827,11 @@ export const ROTATING_DUAS: DuaItem[] = [
   {
     id: 'prophet-dawud-1',
     category: 'prophets',
-    titleAr: 'دعاء سيدنا داود وجنوده عليه السلام — الصبر والثبات',
+    titleAr: 'دعاء المؤمنين مع طالوت وسيدنا داود عليه السلام — الصبر والثبات',
     arabic: 'رَبَّنَا أَفْرِغْ عَلَيْنَا صَبْرًا وَثَبِّتْ أَقْدَامَنَا وَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ',
     english:
       'Our Lord, pour upon us patience and plant firmly our feet and give us victory over the disbelieving people.',
-    reference: 'سورة البقرة 250 · Prophet Dawud (AS) — 2:250',
+    reference: 'سورة البقرة 250 · Talut & Prophet Dawud (AS) — 2:250',
   },
   {
     id: 'prophet-sulayman-1',
@@ -856,7 +856,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'prophet-yunus-1',
     category: 'prophets',
     titleAr: 'دعاء سيدنا يونس عليه السلام — دعاء ذي النون',
-    arabic: 'لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ',
+    arabic: 'لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ',
     english:
       'There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers.',
     reference: 'سورة الأنبياء 87 · Prophet Yunus (AS) — 21:87',
@@ -891,7 +891,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'prophet-muhammad-q1',
     category: 'prophets',
     titleAr: 'دعاء سيدنا محمد ﷺ في القرآن — زيادة العلم',
-    arabic: 'رَّبِّ زِدْنِي عِلْمًا',
+    arabic: 'رَبِّ زِدْنِي عِلْمًا',
     english: 'My Lord, increase me in knowledge.',
     reference: 'سورة طه 114 · Prophet Muhammad ﷺ — 20:114',
   },
@@ -900,7 +900,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'prophets',
     titleAr: 'دعاء سيدنا محمد ﷺ في القرآن — مدخل الصدق والسلطان النصير',
     arabic:
-      'رَّبِّ أَدْخِلْنِي مُدْخَلَ صِدْقٍ وَأَخْرِجْنِي مُخْرَجَ صِدْقٍ وَاجْعَل لِّي مِن لَّدُنكَ سُلْطَانًا نَّصِيرًا',
+      'رَبِّ أَدْخِلْنِي مُدْخَلَ صِدْقٍ وَأَخْرِجْنِي مُخْرَجَ صِدْقٍ وَاجْعَل لِّي مِن لَّدُنكَ سُلْطَانًا نَّصِيرًا',
     english:
       'My Lord, cause me to enter a sound entrance and to exit a sound exit and grant me from Yourself a supporting authority.',
     reference: 'سورة الإسراء 80 · Prophet Muhammad ﷺ — 17:80',
@@ -909,7 +909,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'prophet-muhammad-q3',
     category: 'prophets',
     titleAr: 'دعاء سيدنا محمد ﷺ في القرآن — الاستعاذة من الشياطين',
-    arabic: 'رَّبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ ۝ وَأَعُوذُ بِكَ رَبِّ أَن يَحْضُرُونِ',
+    arabic: 'رَبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ ۝ وَأَعُوذُ بِكَ رَبِّ أَن يَحْضُرُونِ',
     english:
       'My Lord, I seek refuge in You from the incitements of the devils, and I seek refuge in You, my Lord, lest they be present with me.',
     reference: 'سورة المؤمنون 97-98 · Prophet Muhammad ﷺ — 23:97-98',
@@ -918,7 +918,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'prophet-muhammad-q4',
     category: 'prophets',
     titleAr: 'دعاء سيدنا محمد ﷺ في القرآن — المغفرة والرحمة',
-    arabic: 'رَّبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ',
+    arabic: 'رَبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ',
     english: 'My Lord, forgive and have mercy, and You are the best of the merciful.',
     reference: 'سورة المؤمنون 118 · Prophet Muhammad ﷺ — 23:118',
   },
@@ -967,7 +967,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     arabic:
       'رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنتَ مَوْلَانَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ',
     english:
-      'Our Lord, do not impose blame upon us if we have forgotten or erred. Lay not upon us a burden like that upon those before us, nor burden us with what we cannot bear. Pardon us, forgive us, and have mercy upon us.',
+      'Our Lord, do not impose blame upon us if we have forgotten or erred. Our Lord, lay not upon us a burden like that upon those before us, nor burden us with what we cannot bear. Pardon us, forgive us, and have mercy upon us. You are our Protector, so give us victory over the disbelieving people.',
     reference: 'سورة البقرة 286 · Surah Al-Baqarah 2:286',
   },
   {
@@ -993,10 +993,10 @@ export const ROTATING_DUAS: DuaItem[] = [
     category: 'quranic',
     titleAr: 'دعاء أولي الألباب',
     arabic:
-      'رَبَّنَا مَا خَلَقْتَ هَٰذَا بَاطِلًا سُبْحَانَكَ فَقِنَا عَذَابَ النَّارِ ۝ رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ',
+      'رَبَّنَا إِنَّنَا سَمِعْنَا مُنَادِيًا يُنَادِي لِلْإِيمَانِ أَنْ آمِنُوا بِرَبِّكُمْ فَآمَنَّا ۚ رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ',
     english:
-      'Our Lord, You did not create this aimlessly; exalted are You, so protect us from the punishment of the Fire. Forgive us our sins, remove from us our misdeeds, and cause us to die with the righteous.',
-    reference: 'سورة آل عمران 191-193 · Surah Aal-Imran 3:191-193',
+      'Our Lord, indeed we have heard a caller calling to faith, saying, "Believe in your Lord," and we have believed. Our Lord, so forgive us our sins and remove from us our misdeeds and cause us to die with the righteous.',
+    reference: 'سورة آل عمران 193 · Surah Aal-Imran 3:193',
   },
   {
     id: 'quranic-8',
@@ -1027,7 +1027,7 @@ export const ROTATING_DUAS: DuaItem[] = [
     id: 'quranic-11',
     category: 'quranic',
     titleAr: 'دعاء الرحمة للوالدين',
-    arabic: 'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
+    arabic: 'رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا',
     english: 'My Lord, have mercy upon them as they brought me up when I was small.',
     reference: 'سورة الإسراء 24 · Surah Al-Isra 17:24',
   },
@@ -1109,8 +1109,9 @@ export const MORNING_AZKAR: ZikrItem[] = [
   {
     id: 'm-asbahna',
     arabic:
-      'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَٰذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ',
-    english: 'We have reached the morning and at this very time all sovereignty belongs to Allah. I ask You for the goodness of this day and what follows it.',
+      'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَٰذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَٰذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ',
+    english:
+      'We have reached the morning and at this very time all sovereignty belongs to Allah, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent. My Lord, I ask You for the good of this day and the good of what follows it, and I seek refuge in You from the evil of this day and the evil of what follows it.',
     repeat: 1,
     virtue: 'Sahih Muslim 2723',
   },
@@ -1165,8 +1166,9 @@ export const EVENING_AZKAR: ZikrItem[] = [
   {
     id: 'e-amsayna',
     arabic:
-      'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَٰذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا',
-    english: 'We have reached the evening and at this very time all sovereignty belongs to Allah. I ask You for the goodness of this night and what follows it.',
+      'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَٰذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَٰذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا',
+    english:
+      'We have reached the evening and at this very time all sovereignty belongs to Allah, and all praise is for Allah. None has the right to be worshipped except Allah alone, without partner; to Him belongs all sovereignty and praise, and He is over all things omnipotent. My Lord, I ask You for the good of this night and the good of what follows it, and I seek refuge in You from the evil of this night and the evil of what follows it.',
     repeat: 1,
     virtue: 'Sahih Muslim 2723',
   },
@@ -1213,7 +1215,7 @@ export const NIGHT_AZKAR: ZikrItem[] = [
   {
     id: 'n-baqarah',
     arabic:
-      'آمَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ ۚ كُلٌّ آمَنَ بِاللَّهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ ۚ وَقَالُوا سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ',
+      'آمَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ ۚ كُلٌّ آمَنَ بِاللَّهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ ۚ وَقَالُوا سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ ۝ لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنتَ مَوْلَانَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ',
     english: 'Last two verses of Surah Al-Baqarah — whoever recites them at night, they will suffice him.',
     repeat: 1,
     virtue: 'Sahih al-Bukhari 5009',

@@ -276,7 +276,7 @@ const HIJRI_OCCASIONS: HijriOccasionRule[] = [
     month: 12,
     day: 9,
     nameEn: 'Day of Arafah',
-    nameAr: 'وقفة عرفات',
+    nameAr: 'يوم عرفة (وقفة عرفات)',
     vacationInMuslimMajority: true,
     description: 'Best day of the year for fasting (for non-pilgrims) and Du‘a.',
   },

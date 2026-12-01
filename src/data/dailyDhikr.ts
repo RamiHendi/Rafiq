@@ -51,7 +51,7 @@ const QURANIC_VERSES_OF_DHIKR: DailyDhikrEntry[] = [
     kind: 'quran-verse',
     kindLabelEn: 'Quranic Verse',
     kindLabelAr: 'آية قرآنية',
-    titleAr: 'إن مع العسر يسرا',
+    titleAr: 'إن مع العسر يسرًا',
     arabic: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا',
     english: 'For indeed, with hardship comes ease. Indeed, with hardship comes ease.',
     reference: 'سورة الشرح 94:5–6 · Surah Ash-Sharh 94:5–6',
@@ -131,7 +131,7 @@ const QURANIC_VERSES_OF_DHIKR: DailyDhikrEntry[] = [
     kind: 'quran-verse',
     kindLabelEn: 'Quranic Verse',
     kindLabelAr: 'آية قرآنية',
-    titleAr: 'لا يكلف الله نفسا إلا وسعها',
+    titleAr: 'لا يكلف الله نفسًا إلا وسعها',
     arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ',
     english:
       'Allah does not charge a soul except with that within its capacity. It will have the consequence of what good it has gained, and it will bear the consequence of what evil it has earned.',

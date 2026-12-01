@@ -168,9 +168,9 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
   {
     id: "abdullah-dahbe",
     name: "Egypt — Abdullah Al-Dahabi",
-    nameAr: "الشيخ عبدالله الذهبي",
+    nameAr: "الشيخ عبد الله الذهبي",
     reciter: "Sheikh Abdullah Al-Dahabi",
-    reciterAr: "الشيخ عبدالله الذهبي",
+    reciterAr: "الشيخ عبد الله الذهبي",
     origin: "Egypt",
     region: "egypt",
     maqam: "Bayati",
@@ -407,9 +407,9 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
   {
     id: "abdul-majid-surehi",
     name: "Madinah — Abdul Majid Al-Surehi",
-    nameAr: "الشيخ عبدالمجيد السريحي",
+    nameAr: "الشيخ عبد المجيد السريحي",
     reciter: "Sheikh Abdul Majid Al-Surehi",
-    reciterAr: "الشيخ عبدالمجيد السريحي",
+    reciterAr: "الشيخ عبد المجيد السريحي",
     origin: "Madinah, Saudi Arabia",
     region: "gulf",
     maqam: "Bayati",
@@ -458,9 +458,9 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
   {
     id: "yasser-hawre",
     name: "Qatar — Yasser Al-Hawri",
-    nameAr: "الشيخ ياسر عبدالله الهوري — قطر",
+    nameAr: "الشيخ ياسر عبد الله الهوري — قطر",
     reciter: "Sheikh Yasser Al-Hawri",
-    reciterAr: "الشيخ ياسر عبدالله الهوري",
+    reciterAr: "الشيخ ياسر عبد الله الهوري",
     origin: "Qatar",
     region: "gulf",
     maqam: "Bayati",
@@ -475,9 +475,9 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
   {
     id: "abdul-wali-arkani",
     name: "Fajr — Abdul Wali Al-Arkani",
-    nameAr: "أذان الفجر — الشيخ عبدالولي الأركاني",
+    nameAr: "أذان الفجر — الشيخ عبد الولي الأركاني",
     reciter: "Sheikh Abdul Wali Al-Arkani",
-    reciterAr: "الشيخ عبدالولي الأركاني",
+    reciterAr: "الشيخ عبد الولي الأركاني",
     origin: "Saudi Arabia",
     region: "fajr",
     maqam: "Hijaz",
@@ -648,9 +648,9 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
   {
     id: "abdulrahman-arake",
     name: "Iraq — Abdulrahman Al-Iraqi",
-    nameAr: "الشيخ عبدالرحمن العراقي",
+    nameAr: "الشيخ عبد الرحمن العراقي",
     reciter: "Sheikh Abdulrahman Al-Iraqi",
-    reciterAr: "الشيخ عبدالرحمن العراقي",
+    reciterAr: "الشيخ عبد الرحمن العراقي",
     origin: "Iraq",
     region: "levant",
     maqam: "Bayati",
@@ -872,28 +872,28 @@ export const PREDEFINED_AZAN_TRACKS: AzanTrack[] = [
 ];
 
 const PHRASE_TAKBIR_PAIR: AzanPhrase = {
-  arabic: 'اللهُ أَكْبَرُ، اللهُ أَكْبَرُ',
+  arabic: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
   transliteration: 'Allahu Akbar, Allahu Akbar',
   english: 'Allah is the Greatest, Allah is the Greatest',
   weight: 1.15,
 };
 
 const PHRASE_TAKBIR_SINGLE: AzanPhrase = {
-  arabic: 'اللهُ أَكْبَرُ',
+  arabic: 'اللَّهُ أَكْبَرُ',
   transliteration: 'Allahu Akbar',
   english: 'Allah is the Greatest',
   weight: 0.9,
 };
 
 const PHRASE_SHAHADA_ALLAH: AzanPhrase = {
-  arabic: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللهُ',
+  arabic: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ',
   transliteration: 'Ashhadu an la ilaha illallah',
   english: 'I bear witness that there is no deity except Allah',
   weight: 1.3,
 };
 
 const PHRASE_SHAHADA_RASUL: AzanPhrase = {
-  arabic: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ',
+  arabic: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ',
   transliteration: 'Ashhadu anna Muhammadan Rasulullah',
   english: 'I bear witness that Muhammad is the Messenger of Allah',
   weight: 1.4,
@@ -921,14 +921,14 @@ const PHRASE_FAJR_TATHWEEB: AzanPhrase = {
 };
 
 const PHRASE_TAKBIR_CLOSING_PAIR: AzanPhrase = {
-  arabic: 'اللهُ أَكْبَرُ، اللهُ أَكْبَرُ',
+  arabic: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
   transliteration: 'Allahu Akbar, Allahu Akbar',
   english: 'Allah is the Greatest, Allah is the Greatest',
   weight: 1.0,
 };
 
 const PHRASE_TAHLIL: AzanPhrase = {
-  arabic: 'لَا إِلَٰهَ إِلَّا اللهُ',
+  arabic: 'لَا إِلَٰهَ إِلَّا اللَّهُ',
   transliteration: 'La ilaha illallah',
   english: 'There is no deity except Allah',
   weight: 1.25,
@@ -940,7 +940,7 @@ const PHRASE_POST_AZAN_DUA_STANDARD: AzanPhrase = {
   transliteration:
     "Allahumma Rabba hadhihi ad-da'wati at-tammah, was-salati al-qa'imah, ati Muhammadan al-wasilata wal-fadilah, wab'ath-hu maqaman mahmudan alladhi wa'adtah",
   english:
-    'O Allah, Lord of this perfect call and established prayer, grant Muhammad the intercession and favor, and raise him to the praised station You have promised him.',
+    'O Allah, Lord of this perfect call and established prayer, grant Muhammad al-Wasilah (the highest station in Paradise) and virtue, and raise him to the praised station that You have promised him.',
   weight: 1.6,
   isPostDua: true,
 };
@@ -951,7 +951,7 @@ const PHRASE_POST_AZAN_DUA_ALLAHUMMA: AzanPhrase = {
   transliteration:
     "Allahumma Rabba hadhihi ad-da'wati at-tammah, was-salati al-qa'imah, ati Muhammadan al-wasilata wal-fadilah, wab'ath-hu Allahumma al-maqama al-mahmuda alladhi wa'adtah",
   english:
-    'O Allah, Lord of this perfect call and established prayer, grant Muhammad the intercession and favor, and raise him, O Allah, to the praised station You have promised him.',
+    'O Allah, Lord of this perfect call and established prayer, grant Muhammad al-Wasilah (the highest station in Paradise) and virtue, and raise him, O Allah, to the praised station that You have promised him.',
   weight: 1.6,
   isPostDua: true,
 };
@@ -1095,7 +1095,7 @@ export const POST_AZAN_DUA = {
   arabic:
     'اللَّهُمَّ رَبَّ هَٰذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ',
   english:
-    'O Allah, Lord of this perfect call and established prayer, grant Muhammad the intercession and favor, and raise him to the praised station You have promised him.',
+    'O Allah, Lord of this perfect call and established prayer, grant Muhammad al-Wasilah (the highest station in Paradise) and virtue, and raise him to the praised station that You have promised him.',
 };
 
 export const UNLOCK_PHRASE_ARABIC = 'الحمد لله على نعمة الصلاة';

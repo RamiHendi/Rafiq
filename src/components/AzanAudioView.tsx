@@ -201,7 +201,10 @@ export function AzanAudioView({
 
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-arabic text-lg font-bold text-slate-900 dark:text-[#E2C275]">
+                <span
+                  className="font-arabic text-lg font-bold text-slate-900 dark:text-[#E2C275]"
+                  dir="rtl"
+                >
                   {track.nameAr}
                 </span>
                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
@@ -222,6 +225,15 @@ export function AzanAudioView({
                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
                     <span className="text-amber-700 dark:text-[#E2C275] font-medium">
                       Fajr Variant
+                    </span>
+                  </>
+                )}
+                {(track.phrasePattern === 'standard-dua-13' ||
+                  track.phrasePattern === 'standard-dua-allahumma-13') && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <span className="text-[#0F4C4C] dark:text-emerald-400 font-medium">
+                      With Post-Azan Du&apos;a
                     </span>
                   </>
                 )}
@@ -290,23 +302,33 @@ export function AzanAudioView({
 
         {isThisPlaying && syncedPreview && (
           <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-2.5">
-            <div className="px-4 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0D131A] border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="px-5 py-4 rounded-xl bg-slate-50 dark:bg-[#0D131A] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span className="font-mono tabular-nums text-[#0F4C4C] dark:text-[#E2C275]">
+                  {syncedPreview.activeIndex + 1} / {syncedPreview.phrases.length}
+                </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span>
+                  {syncedPreview.activePhrase.isPostDua
+                    ? "دعاء بعد الأذان · Post-Azan Du'a"
+                    : syncedPreview.isFajrText
+                      ? 'أذان الفجر · Fajr Azan'
+                      : 'الأذان · Standard Azan'}
+                </span>
+              </div>
               <p
                 className={`font-arabic font-bold text-slate-900 dark:text-white ${
                   syncedPreview.activePhrase.arabic.length > 65
-                    ? 'text-base sm:text-lg leading-relaxed'
-                    : 'text-xl'
+                    ? 'text-lg sm:text-xl leading-[1.9]'
+                    : 'text-2xl sm:text-3xl leading-[1.6]'
                 }`}
                 dir="rtl"
               >
                 {syncedPreview.activePhrase.arabic}
               </p>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                <span>{syncedPreview.activePhrase.english}</span>
-                <span className="font-mono tabular-nums text-[#0F4C4C] dark:text-[#E2C275]">
-                  ({syncedPreview.activeIndex + 1}/{syncedPreview.phrases.length})
-                </span>
-              </div>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto">
+                {syncedPreview.activePhrase.english}
+              </p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -395,7 +417,14 @@ export function AzanAudioView({
                   Dedicated Dawn Azan for Fajr
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Plays &ldquo;الصلاة خير من النوم&rdquo; with synced Fajr text
+                  Plays{' '}
+                  <span
+                    className="font-arabic text-sm text-slate-700 dark:text-slate-200"
+                    dir="rtl"
+                  >
+                    «الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ»
+                  </span>{' '}
+                  with synced Fajr text
                 </p>
               </div>
               <input
@@ -434,8 +463,13 @@ export function AzanAudioView({
           <div className="flex items-center gap-2.5">
             <Star className="w-4 h-4 text-amber-500 dark:text-[#E2C275] fill-current shrink-0" />
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                Favorite Azan Voices · الأذان المفضل ({favoriteTracks.length})
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50 flex flex-wrap items-baseline gap-1.5">
+                <span>Favorite Azan Voices</span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="font-arabic font-bold" dir="rtl">الأذان المفضل</span>
+                <span className="font-mono text-sm text-slate-500 dark:text-slate-400">
+                  ({favoriteTracks.length})
+                </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Your personal shortlist of marked muezzins for quick listening and switching.
@@ -531,6 +565,7 @@ export function AzanAudioView({
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                dir="auto"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث باسم المؤذن أو الدولة..."

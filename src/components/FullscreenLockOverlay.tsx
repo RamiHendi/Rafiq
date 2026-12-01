@@ -176,7 +176,7 @@ export function FullscreenLockOverlay({
                 className="mt-2.5 font-arabic text-[clamp(1.1rem,2.2vh,1.5rem)] text-slate-200 leading-relaxed"
                 dir="rtl"
               >
-                باقي حتى أذان {session.prayerNameAr} - قم بتجديد وضوئك وإستحضر نية الخشوع لله عز وجل
+                باقٍ حتى أذان {session.prayerNameAr} — قم بتجديد وضوئك واستحضر نية الخشوع لله عز وجل
               </p>
             </div>
 
@@ -219,7 +219,7 @@ export function FullscreenLockOverlay({
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               <span>Listen and repeat after the Mu&apos;adhin</span>
               <span aria-hidden="true" className="text-slate-500">·</span>
-              <span className="font-arabic text-[clamp(1.15rem,2.3vh,1.6rem)] font-bold" dir="rtl">إستمع وردد وراء المؤذن</span>
+              <span className="font-arabic text-[clamp(1.15rem,2.3vh,1.6rem)] font-bold" dir="rtl">استمع وردد وراء المؤذن</span>
             </div>
 
             <div className="min-h-[clamp(148px,21vh,228px)] flex flex-col items-center justify-center px-6 sm:px-10 py-[clamp(1.1rem,2.6vh,1.85rem)] rounded-2xl bg-[#0F161E]/85 border border-slate-800/90">

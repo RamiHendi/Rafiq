@@ -1,4 +1,4 @@
-<img width="2752" height="1536" alt="Gemini_Generated_Image_15vjel15vjel15vj" src="https://github.com/user-attachments/assets/b76a8af2-d6ef-4688-8c1f-84a3d93195b9" />
+<img width="1376" height="768" alt="bba17448-dc04-4347-92e4-37969b741461" src="https://github.com/user-attachments/assets/a63cc6c7-4284-4bbb-8609-78659641d30c" />
 
 # Rafiq
 

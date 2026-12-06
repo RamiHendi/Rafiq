@@ -18,6 +18,30 @@
     font-synthesis-weight: none;
   }
 
+  html[lang="ar"],
+  html[lang="ar"] body,
+  html[lang="ar"] button,
+  html[lang="ar"] input,
+  html[lang="ar"] select,
+  html[lang="ar"] textarea,
+  html[lang="ar"] .font-sans,
+  html[lang="ar"] .font-mono,
+  html[lang="ar"] svg text {
+    font-family: var(--font-arabic);
+  }
+
+  html[lang="fa"] {
+    font-family: "Vazirmatn", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  html[lang="fa"] .font-arabic {
+    font-family: "Vazirmatn", "Amiri", serif;
+  }
+
+  html[lang="ru"] {
+    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
   html.dark {
     color-scheme: dark;
   }

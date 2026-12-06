@@ -1,6 +1,7 @@
 import { ArrowUpCircle, CheckCircle2, Download, Menu, Moon, Sun } from 'lucide-react';
 import { NavSection } from '../types/prayer';
 import { GitHubUpdateInfo } from '../utils/updateChecker';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface TopBarProps {
   activeSection: NavSection;
@@ -13,16 +14,12 @@ interface TopBarProps {
   downloadingWindowsPackage?: boolean;
 }
 
-const SECTION_LABELS: Record<NavSection, string> = {
-  schedule: "Today's Schedule",
-  calendar: 'Hijri Calendar',
-  azkar: 'Morning & Night Azkar',
-  lock: 'Lock Screen',
-  azan: 'Azan Audio',
-  location: 'Location & Method',
-};
-
-const SETTINGS_SECTIONS = new Set<NavSection>(['lock', 'azan', 'location']);
+const SETTINGS_SECTIONS = new Set<NavSection>([
+  'lock',
+  'azan',
+  'location',
+  'language',
+]);
 
 export function TopBar({
   activeSection,
@@ -34,28 +31,38 @@ export function TopBar({
   onDownloadWindowsPackage,
   downloadingWindowsPackage = false,
 }: TopBarProps) {
+  const { t, localizeVersion } = useI18n();
   const isSettingsChild = SETTINGS_SECTIONS.has(activeSection);
+
+  const sectionLabels: Record<NavSection, string> = {
+    schedule: t.nav.schedule,
+    calendar: t.nav.calendar,
+    azkar: t.nav.azkar,
+    lock: t.nav.lock,
+    azan: t.nav.azan,
+    location: t.nav.location,
+    language: t.nav.language,
+  };
 
   return (
     <header className="sticky top-0 z-20 h-20 bg-white dark:bg-[#10161D] border-b border-slate-200 dark:border-slate-800/90 px-4 sm:px-8 flex items-center justify-between gap-4">
-
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          aria-label="Open navigation menu"
-          className="lg:hidden p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-md focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
+          aria-label={t.nav.openMenu}
+          className="lg:hidden p-2 -ms-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-md focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
         >
           <Menu className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-3 min-w-0">
           <img
             src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png"
-            alt="Rafiq"
+            alt={t.brandName}
             className="lg:hidden w-10 h-10 rounded-xl object-contain shrink-0"
           />
           <span className="text-lg font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap hidden sm:inline">
-            Rafiq
+            {t.brandName}
           </span>
           <span className="text-base text-slate-300 dark:text-slate-600 hidden sm:inline" aria-hidden="true">
             /
@@ -63,7 +70,7 @@ export function TopBar({
           {isSettingsChild && (
             <>
               <span className="text-base text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                Settings
+                {t.nav.settings}
               </span>
               <span className="text-base text-slate-300 dark:text-slate-600" aria-hidden="true">
                 /
@@ -71,7 +78,7 @@ export function TopBar({
             </>
           )}
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-            {SECTION_LABELS[activeSection]}
+            {sectionLabels[activeSection]}
           </h1>
         </div>
       </div>
@@ -82,11 +89,14 @@ export function TopBar({
             type="button"
             disabled={downloadingWindowsPackage}
             onClick={onDownloadWindowsPackage}
+            title={t.topBar.downloadTitle}
             className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-[#0F4C4C] hover:bg-[#0C3D3D] dark:bg-[#C8A24E] dark:hover:bg-[#B8923E] text-white dark:text-[#0B0F14] text-sm font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F4C4C]"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>
-              {downloadingWindowsPackage ? 'Packaging...' : 'Download Windows Package (.zip)'}
+              {downloadingWindowsPackage
+                ? t.topBar.packaging
+                : t.topBar.downloadWindowsZip}
             </span>
           </button>
         )}
@@ -102,28 +112,34 @@ export function TopBar({
                 onOpenUpdateRelease(availableUpdate.releaseUrl);
               }
             }}
-            title={`Download Rafiq v${availableUpdate.latestVersion} from GitHub Releases`}
+            title={t.topBar.openLatestRelease}
             className="update-available-glow h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-red-400/80 dark:border-red-400/70 bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
           >
             <ArrowUpCircle className="w-4 h-4 shrink-0" />
-            <span>New Version Available {availableUpdate.latestVersion}</span>
+            <span>
+              {t.topBar.newVersionAvailable}{' '}
+              <span dir="ltr">{localizeVersion(availableUpdate.latestVersion)}</span>
+            </span>
           </a>
         ) : (
           <button
             type="button"
             disabled
             aria-disabled="true"
+            title={t.topBar.upToDateTitle}
             className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg border border-emerald-600/35 dark:border-emerald-400/35 bg-emerald-600/12 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-default select-none"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>Up to date</span>
+            <span>{t.topBar.upToDate}</span>
           </button>
         )}
 
         <button
           type="button"
           onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={
+            theme === 'dark' ? t.topBar.switchToLight : t.topBar.switchToDark
+          }
           className="relative h-10 w-10 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
         >
           <Sun

@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Rafiq native desktop window & IPC capabilities",
+  "windows": [
+    "main",
+    "gadget",
+    "checkin",
+    "secondary-lock-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default"
+  ]
+}

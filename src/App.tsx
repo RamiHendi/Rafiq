@@ -27,6 +27,26 @@ const LocationMethodView = lazy(() =>
 const LockConfigView = lazy(() =>
   import('./components/LockConfigView').then((m) => ({ default: m.LockConfigView }))
 );
+const LanguageControlView = lazy(() =>
+  import('./components/LanguageControlView').then((m) => ({ default: m.LanguageControlView }))
+);
+import {
+  buildTrayLabelsForLanguage,
+  formatDigitsForLanguage,
+  getDictionary,
+  interpolate,
+  LanguageProvider,
+  localizeCityForLanguage,
+  toArabicNumerals,
+} from './i18n/LanguageContext';
+import {
+  AppLanguage,
+  getLanguageOption,
+  isRtlLanguage,
+  isValidLanguage,
+  persistLanguageSelection,
+  resolveStoredLanguage,
+} from './i18n/types';
 import {
   ActiveLockSession,
   AppSettings,
@@ -38,7 +58,7 @@ import {
   PrayerCheckInPayload,
   PrayerLogRecord,
 } from './types/prayer';
-import './types/electronBridge';
+import './types/desktopBridge';
 import { azanAudioEngine, AzanPlaybackSnapshot } from './utils/azanAudioEngine';
 import { APP_VERSION, checkGitHubReleaseUpdate, GitHubUpdateInfo } from './utils/updateChecker';
 import {
@@ -115,6 +135,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   },
   timeFormat: '12h',
   theme: 'light',
+  language: 'default',
 };
 
 function mergeSettingsWithDefaults(parsed: Partial<AppSettings>): AppSettings {
@@ -165,6 +186,9 @@ function mergeSettingsWithDefaults(parsed: Partial<AppSettings>): AppSettings {
       ...parsed.ramadan,
       mode: 'auto',
     },
+    language: isValidLanguage(parsed.language)
+      ? parsed.language
+      : resolveStoredLanguage(),
   };
 }
 
@@ -230,7 +254,11 @@ function loadPendingPrayerCheckIn(): PendingPrayerCheckIn | null {
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
+  const [activeLanguage] = useState<AppLanguage>(() => resolveStoredLanguage());
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    ...loadInitialSettings(),
+    language: resolveStoredLanguage(),
+  }));
   const [activeSection, setActiveSection] = useState<NavSection>('schedule');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
@@ -266,7 +294,7 @@ export default function App() {
   const pendingCheckInRef = useRef<PendingPrayerCheckIn | null>(pendingCheckIn);
   const prayerLogRef = useRef<PrayerLogRecord>(prayerLog);
   const isDesktopApp =
-    typeof window !== 'undefined' && Boolean(window.rafiqDesktop?.isElectron);
+    typeof window !== 'undefined' && Boolean(window.rafiqDesktop?.isDesktop);
 
   useEffect(() => {
     try {
@@ -275,6 +303,44 @@ export default function App() {
 
     }
   }, [settings]);
+
+  useEffect(() => {
+    const dict = getDictionary(activeLanguage);
+    document.title = dict.brandName;
+  }, [activeLanguage]);
+
+  const handleConfirmLanguageRestart = useCallback(
+    async (nextLang: AppLanguage) => {
+      persistLanguageSelection(nextLang);
+      const nextTrayLabels = buildTrayLabelsForLanguage(nextLang);
+      const nextDir = isRtlLanguage(nextLang) ? 'rtl' : 'ltr';
+      const bridge = window.rafiqDesktop;
+      if (bridge?.isDesktop) {
+        bridge.syncDesktopSettings({
+          launchAtWindowsStartup: settings.lock.launchAtWindowsStartup,
+          topCenterGadgetEnabled: settings.lock.topCenterGadgetEnabled,
+          coverAllMonitorsWindows: settings.lock.coverAllMonitorsWindows,
+          startMinimizedToTray: settings.lock.startMinimizedToTray,
+          pauseMediaBeforeLockAndAzan: settings.lock.pauseMediaBeforeLockAndAzan,
+          language: nextLang,
+          dir: nextDir,
+          trayLabels: nextTrayLabels,
+        });
+        if (bridge.restartApp) {
+          await bridge.restartApp(nextLang, nextTrayLabels);
+          return;
+        }
+      }
+      window.location.reload();
+    },
+    [
+      settings.lock.coverAllMonitorsWindows,
+      settings.lock.launchAtWindowsStartup,
+      settings.lock.pauseMediaBeforeLockAndAzan,
+      settings.lock.startMinimizedToTray,
+      settings.lock.topCenterGadgetEnabled,
+    ]
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -480,7 +546,7 @@ export default function App() {
   }, []);
 
   const presentFloatingAlert = useCallback((payload: FloatingEarlyAlertPayload) => {
-    if (window.rafiqDesktop?.isElectron && window.rafiqDesktop.showFloatingAlert) {
+    if (window.rafiqDesktop?.isDesktop && window.rafiqDesktop.showFloatingAlert) {
       window.rafiqDesktop.showFloatingAlert(payload);
       return;
     }
@@ -526,7 +592,7 @@ export default function App() {
 
       if (
         settings.lock.pauseMediaBeforeLockAndAzan &&
-        window.rafiqDesktop?.isElectron &&
+        window.rafiqDesktop?.isDesktop &&
         window.rafiqDesktop.pauseExternalMedia
       ) {
         const pausePromise = window.rafiqDesktop.pauseExternalMedia().catch(() => undefined);
@@ -816,18 +882,33 @@ export default function App() {
 
   const activeCheckInPayload: PrayerCheckInPayload | null = useMemo(() => {
     if (lockSession || !pendingCheckIn?.isPopupOpen) return null;
+    const dict = getDictionary(activeLanguage);
+    const localizedPrayer = dict.prayers[pendingCheckIn.prayerId];
+    const isBilingualDefault = activeLanguage === 'default';
     return {
       prayerId: pendingCheckIn.prayerId,
       prayerNameAr: pendingCheckIn.prayerNameAr,
       prayerNameEn: pendingCheckIn.prayerNameEn,
+      prayerNameLocalized: isBilingualDefault
+        ? `${localizedPrayer} · ${pendingCheckIn.prayerNameAr}`
+        : localizedPrayer,
       dateKey: pendingCheckIn.dateKey,
       theme: settings.theme,
+      language: activeLanguage,
+      dir: isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr',
+      badgeText: dict.checkIn.badge,
+      questionText: interpolate(dict.checkIn.question, {
+        prayer: isBilingualDefault ? pendingCheckIn.prayerNameAr : localizedPrayer,
+      }),
+      yesLabel: dict.checkIn.yesButton,
+      noLabel: dict.checkIn.noButton,
+      reminderNote: dict.checkIn.reminderNote,
     };
-  }, [lockSession, pendingCheckIn, settings.theme]);
+  }, [activeLanguage, lockSession, pendingCheckIn, settings.theme]);
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron) return;
+    if (!bridge?.isDesktop) return;
     if (activeCheckInPayload) {
       bridge.showPrayerCheckIn?.(activeCheckInPayload);
     } else {
@@ -837,7 +918,7 @@ export default function App() {
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron || !bridge.onPrayerCheckInResponse) return;
+    if (!bridge?.isDesktop || !bridge.onPrayerCheckInResponse) return;
     return bridge.onPrayerCheckInResponse((res) => {
       if (!res || (res.answer !== 'prayed' && res.answer !== 'not-yet')) return;
       handlePrayerCheckInAnswer(res.answer, res.prayerId, res.dateKey);
@@ -922,8 +1003,8 @@ export default function App() {
     if (isDesktopApp) return;
     setDownloadingWindowsPackage(true);
     try {
-      const { downloadWindowsElectronZip } = await import('./utils/windowsPackageBuilder');
-      await downloadWindowsElectronZip(settings);
+      const { downloadWindowsRustZip } = await import('./utils/windowsPackageBuilder');
+      await downloadWindowsRustZip(settings);
     } finally {
       setDownloadingWindowsPackage(false);
     }
@@ -931,7 +1012,7 @@ export default function App() {
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron) return;
+    if (!bridge?.isDesktop) return;
 
     bridge
       .getAppInfo?.()
@@ -1022,7 +1103,7 @@ export default function App() {
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron) return;
+    if (!bridge?.isDesktop) return;
 
     bridge.syncDesktopSettings({
       launchAtWindowsStartup: settings.lock.launchAtWindowsStartup,
@@ -1030,8 +1111,12 @@ export default function App() {
       coverAllMonitorsWindows: settings.lock.coverAllMonitorsWindows,
       startMinimizedToTray: settings.lock.startMinimizedToTray,
       pauseMediaBeforeLockAndAzan: settings.lock.pauseMediaBeforeLockAndAzan,
+      language: activeLanguage,
+      dir: isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr',
+      trayLabels: buildTrayLabelsForLanguage(activeLanguage),
     });
   }, [
+    activeLanguage,
     settings.lock.coverAllMonitorsWindows,
     settings.lock.launchAtWindowsStartup,
     settings.lock.pauseMediaBeforeLockAndAzan,
@@ -1123,26 +1208,62 @@ export default function App() {
     });
 
     const minsLeft = Math.max(1, Math.round(nextPrayer.msUntilLock / 60_000));
+    const dict = getDictionary(activeLanguage);
+    const localizedPrayer = dict.prayers[nextPrayer.prayer.id];
+    const bcp47 = activeLanguage === 'ar' ? 'ar-EG-u-nu-arab' : getLanguageOption(activeLanguage).bcp47;
+    const formatClockLocale = (d: Date) => {
+      let raw: string;
+      try {
+        raw = new Intl.DateTimeFormat(bcp47, {
+          hour: settings.timeFormat === '24h' ? '2-digit' : 'numeric',
+          minute: '2-digit',
+          hour12: settings.timeFormat === '12h',
+          ...(settings.location.timezone ? { timeZone: settings.location.timezone } : {}),
+        }).format(d);
+      } catch {
+        raw = formatPrayerClock(d, settings.timeFormat, settings.location.timezone);
+      }
+      if (activeLanguage === 'ar') {
+        return toArabicNumerals(raw.replace(/\bAM\b/gi, 'ص').replace(/\bPM\b/gi, 'م'));
+      }
+      return raw;
+    };
+    const lockClockStr = formatClockLocale(nextPrayer.lockStartsAt);
+    const prayerClockStr = formatClockLocale(nextPrayer.prayer.time);
+    const alertTitle =
+      detectedActivity.category === 'game'
+        ? dict.gadget.gamingReminderTitle
+        : detectedActivity.category === 'movie'
+          ? dict.gadget.movieReminderTitle
+          : dict.gadget.renderReminderTitle;
     presentFloatingAlert({
       activityCategory: detectedActivity.category,
-      appName: detectedActivity.appName || 'Active Fullscreen App',
+      appName: detectedActivity.appName || alertTitle,
       gpuLoadPct: detectedActivity.gpuLoadPct,
       prayerNameEn: nextPrayer.prayer.nameEn,
       prayerNameAr: nextPrayer.prayer.nameAr,
-      prayerClock: formatPrayerClock(
-        nextPrayer.prayer.time,
-        settings.timeFormat,
-        settings.location.timezone
-      ),
-      lockClock: formatPrayerClock(
-        nextPrayer.lockStartsAt,
-        settings.timeFormat,
-        settings.location.timezone
-      ),
+      prayerNameLocalized: localizedPrayer,
+      prayerClock: prayerClockStr,
+      lockClock: lockClockStr,
       minutesUntilLock: minsLeft,
       pauseMediaEnabled: settings.lock.pauseMediaBeforeLockAndAzan,
+      language: activeLanguage,
+      dir: isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr',
+      titleText: alertTitle,
+      bodyText: interpolate(
+        dict.gadget.reminderBody,
+        {
+          prayer: localizedPrayer,
+          mins: minsLeft,
+          lockClock: lockClockStr,
+        },
+        activeLanguage
+      ),
+      pauseMediaText: dict.gadget.pauseMediaActive,
+      dismissLabel: dict.gadget.dismissReminder,
     });
   }, [
+    activeLanguage,
     dateKey,
     detectedActivity,
     earlyCheckpoints,
@@ -1158,23 +1279,45 @@ export default function App() {
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron) return;
+    if (!bridge?.isDesktop) return;
 
-    const prayerClock = formatPrayerClock(
-      nextPrayer.prayer.time,
-      settings.timeFormat,
-      settings.location.timezone
-    );
-    const lockClock = formatPrayerClock(
-      nextPrayer.lockStartsAt,
-      settings.timeFormat,
-      settings.location.timezone
-    );
-    const countdown = formatCountdownHMS(nextPrayer.msUntilPrayer);
+    const dict = getDictionary(activeLanguage);
+    const bcp47 = activeLanguage === 'ar' ? 'ar-EG-u-nu-arab' : getLanguageOption(activeLanguage).bcp47;
+    const localizedPrayer = dict.prayers[nextPrayer.prayer.id];
+    const formatClockLocale = (d: Date) => {
+      let raw: string;
+      try {
+        raw = new Intl.DateTimeFormat(bcp47, {
+          hour: settings.timeFormat === '24h' ? '2-digit' : 'numeric',
+          minute: '2-digit',
+          hour12: settings.timeFormat === '12h',
+          ...(settings.location.timezone ? { timeZone: settings.location.timezone } : {}),
+        }).format(d);
+      } catch {
+        raw = formatPrayerClock(d, settings.timeFormat, settings.location.timezone);
+      }
+      if (activeLanguage === 'ar') {
+        return toArabicNumerals(raw.replace(/\bAM\b/gi, 'ص').replace(/\bPM\b/gi, 'م'));
+      }
+      return raw;
+    };
+    const prayerClock = formatClockLocale(nextPrayer.prayer.time);
+    const lockClock = formatClockLocale(nextPrayer.lockStartsAt);
+    const rawCountdown = formatCountdownHMS(nextPrayer.msUntilPrayer);
+    const countdown = formatDigitsForLanguage(rawCountdown, activeLanguage);
 
-    const trayTooltip = `Rafiq · ${nextPrayer.prayer.nameEn} ${prayerClock} (${
-      isWindowVisible || isGadgetExpanded ? countdown : countdown.slice(0, 5)
-    })`;
+    const trayTooltip = interpolate(
+      dict.tray.tooltipFormat,
+      {
+        prayer: localizedPrayer,
+        time: prayerClock,
+        countdown: formatDigitsForLanguage(
+          isWindowVisible || isGadgetExpanded ? rawCountdown : rawCountdown.slice(0, 5),
+          activeLanguage
+        ),
+      },
+      activeLanguage
+    );
     if (trayTooltip !== lastTrayTooltipRef.current) {
       lastTrayTooltipRef.current = trayTooltip;
       bridge.updateTrayTooltip(trayTooltip);
@@ -1183,12 +1326,20 @@ export default function App() {
     const gadgetPayload = {
       nameAr: nextPrayer.prayer.nameAr,
       nameEn: nextPrayer.prayer.nameEn,
+      prayerName: localizedPrayer,
       prayerClock,
       lockClock,
       countdown,
       lockEnabled: settings.lock.enabled,
       isRamadanActive,
-      city: settings.location.city,
+      city: localizeCityForLanguage(settings.location.city, activeLanguage),
+      language: activeLanguage,
+      dir: (isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr') as 'ltr' | 'rtl',
+      nextPrayerLabel: dict.gadget.nextPrayer,
+      lockLabel: settings.lock.enabled
+        ? interpolate(dict.gadget.lockStartsAt, { time: lockClock }, activeLanguage)
+        : dict.gadget.lockOff,
+      openLabel: dict.gadget.openApp,
     };
     const serialized = JSON.stringify(gadgetPayload);
     if (serialized !== lastGadgetSyncJsonRef.current) {
@@ -1196,6 +1347,7 @@ export default function App() {
       bridge.syncGadget(gadgetPayload);
     }
   }, [
+    activeLanguage,
     isGadgetExpanded,
     isRamadanActive,
     isWindowVisible,
@@ -1208,7 +1360,7 @@ export default function App() {
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
-    if (!bridge?.isElectron) return;
+    if (!bridge?.isDesktop) return;
 
     const isLockedNow = Boolean(lockSession);
     if (isLockedNow && !wasLockedRef.current) {
@@ -1221,140 +1373,149 @@ export default function App() {
   }, [lockSession]);
 
   return (
-    <div className="min-h-screen flex bg-[#F6F7F8] dark:bg-[#0B0F14] text-slate-900 dark:text-slate-100">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        nextPrayer={nextPrayer}
-        settings={settings}
-        appVersion={currentAppVersion}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        <TopBar
+    <LanguageProvider lang={activeLanguage}>
+      <div className="min-h-screen flex bg-[#F6F7F8] dark:bg-[#0B0F14] text-slate-900 dark:text-slate-100">
+        <Sidebar
           activeSection={activeSection}
-          theme={settings.theme}
-          onToggleTheme={() =>
-            setSettings((prev) => ({
-              ...prev,
-              theme: prev.theme === 'dark' ? 'light' : 'dark',
-            }))
-          }
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          availableUpdate={availableUpdate}
-          onOpenUpdateRelease={
-            isDesktopApp && window.rafiqDesktop?.openExternalUrl
-              ? (url) => {
-                  void window.rafiqDesktop?.openExternalUrl?.(url);
-                }
-              : undefined
-          }
-          onDownloadWindowsPackage={
-            !isDesktopApp && import.meta.env.VITE_HIDE_WINDOWS_EXPORT !== 'true'
-              ? handleDownloadWindowsPackage
-              : undefined
-          }
-          downloadingWindowsPackage={downloadingWindowsPackage}
+          onSelectSection={setActiveSection}
+          nextPrayer={nextPrayer}
+          settings={settings}
+          appVersion={currentAppVersion}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
-          {activeSection === 'schedule' && (
-            <ScheduleView
-              now={now}
-              schedule={todaySchedule}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <TopBar
+            activeSection={activeSection}
+            theme={settings.theme}
+            onToggleTheme={() =>
+              setSettings((prev) => ({
+                ...prev,
+                theme: prev.theme === 'dark' ? 'light' : 'dark',
+              }))
+            }
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            availableUpdate={availableUpdate}
+            onOpenUpdateRelease={
+              isDesktopApp && window.rafiqDesktop?.openExternalUrl
+                ? (url) => {
+                    void window.rafiqDesktop?.openExternalUrl?.(url);
+                  }
+                : undefined
+            }
+            onDownloadWindowsPackage={
+              !isDesktopApp && import.meta.env.VITE_HIDE_WINDOWS_EXPORT !== 'true'
+                ? handleDownloadWindowsPackage
+                : undefined
+            }
+            downloadingWindowsPackage={downloadingWindowsPackage}
+          />
+
+          <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+            {activeSection === 'schedule' && (
+              <ScheduleView
+                now={now}
+                schedule={todaySchedule}
+                nextPrayer={nextPrayer}
+                settings={settings}
+                isRamadanActive={isRamadanActive}
+                todayLog={prayerLog}
+                audioUnlocked={audioUnlocked}
+                onUnlockAudio={() => {
+                  azanAudioEngine.unlockAudioContext();
+                  setAudioUnlocked(true);
+                }}
+                onUpdateSettings={setSettings}
+                onTogglePrayerCompleted={handleTogglePrayerCompleted}
+                onNavigate={(sec) => setActiveSection(sec)}
+              />
+            )}
+
+            <Suspense
+              fallback={
+                <div className="py-12 text-center text-xs text-slate-400">...</div>
+              }
+            >
+              {activeSection === 'calendar' && (
+                <HijriCalendarView now={now} settings={settings} />
+              )}
+
+              {activeSection === 'azkar' && (
+                <AzkarView now={now} schedule={todaySchedule} />
+              )}
+
+              {activeSection === 'lock' && (
+                <LockConfigView
+                  settings={settings}
+                  detectedActivity={detectedActivity}
+                  onUpdateSettings={setSettings}
+                />
+              )}
+
+              {activeSection === 'azan' && (
+                <AzanAudioView
+                  settings={settings}
+                  playback={playback}
+                  onUpdateSettings={setSettings}
+                  onPreviewTrack={handlePreviewTrack}
+                  onStopPreview={() => azanAudioEngine.stop()}
+                  onVolumeChange={handleVolumeChange}
+                />
+              )}
+
+              {activeSection === 'location' && (
+                <LocationMethodView
+                  settings={settings}
+                  qiblaDegrees={todaySchedule.qiblaDegrees}
+                  onUpdateSettings={setSettings}
+                />
+              )}
+
+              {activeSection === 'language' && (
+                <LanguageControlView
+                  currentLanguage={activeLanguage}
+                  onConfirmLanguageRestart={handleConfirmLanguageRestart}
+                />
+              )}
+            </Suspense>
+          </main>
+        </div>
+
+        {!isDesktopApp &&
+          !lockSession &&
+          (settings.lock.topCenterGadgetEnabled || Boolean(floatingAlert)) && (
+            <TopEdgeGadget
               nextPrayer={nextPrayer}
               settings={settings}
               isRamadanActive={isRamadanActive}
-              todayLog={prayerLog}
-              audioUnlocked={audioUnlocked}
-              onUnlockAudio={() => {
-                azanAudioEngine.unlockAudioContext();
-                setAudioUnlocked(true);
-              }}
-              onUpdateSettings={setSettings}
-              onTogglePrayerCompleted={handleTogglePrayerCompleted}
-              onNavigate={(sec) => setActiveSection(sec)}
+              alert={floatingAlert}
+              onDismissAlert={dismissFloatingAlert}
             />
           )}
 
-          <Suspense
-            fallback={
-              <div className="py-12 text-center text-xs text-slate-400">Loading view...</div>
-            }
-          >
-            {activeSection === 'calendar' && (
-              <HijriCalendarView now={now} settings={settings} />
-            )}
-
-            {activeSection === 'azkar' && (
-              <AzkarView now={now} schedule={todaySchedule} />
-            )}
-
-            {activeSection === 'lock' && (
-              <LockConfigView
-                settings={settings}
-                detectedActivity={detectedActivity}
-                onUpdateSettings={setSettings}
-              />
-            )}
-
-            {activeSection === 'azan' && (
-              <AzanAudioView
-                settings={settings}
-                playback={playback}
-                onUpdateSettings={setSettings}
-                onPreviewTrack={handlePreviewTrack}
-                onStopPreview={() => azanAudioEngine.stop()}
-                onVolumeChange={handleVolumeChange}
-              />
-            )}
-
-            {activeSection === 'location' && (
-              <LocationMethodView
-                settings={settings}
-                qiblaDegrees={todaySchedule.qiblaDegrees}
-                onUpdateSettings={setSettings}
-              />
-            )}
+        {lockSession && (
+          <Suspense fallback={null}>
+            <FullscreenLockOverlay
+              session={lockSession}
+              settings={settings}
+              isRamadanActive={isRamadanActive}
+              hijriAr={todaySchedule.hijriAr}
+              gregorianEn={todaySchedule.gregorianEn}
+              playback={playback}
+              onUnlockConfirmed={handleUnlockConfirmed}
+            />
           </Suspense>
-        </main>
-      </div>
-
-      {!isDesktopApp &&
-        !lockSession &&
-        (settings.lock.topCenterGadgetEnabled || Boolean(floatingAlert)) && (
-          <TopEdgeGadget
-            nextPrayer={nextPrayer}
-            settings={settings}
-            isRamadanActive={isRamadanActive}
-            alert={floatingAlert}
-            onDismissAlert={dismissFloatingAlert}
-          />
         )}
 
-      {lockSession && (
-        <Suspense fallback={null}>
-          <FullscreenLockOverlay
-            session={lockSession}
-            settings={settings}
-            isRamadanActive={isRamadanActive}
-            hijriAr={todaySchedule.hijriAr}
-            gregorianEn={todaySchedule.gregorianEn}
-            playback={playback}
-            onUnlockConfirmed={handleUnlockConfirmed}
+        {!isDesktopApp && (
+          <PrayerCheckInModal
+            payload={activeCheckInPayload}
+            onAnsweredPrayed={() => handlePrayerCheckInAnswer('prayed')}
+            onAnsweredNotYet={() => handlePrayerCheckInAnswer('not-yet')}
           />
-        </Suspense>
-      )}
-
-      {!isDesktopApp && (
-        <PrayerCheckInModal
-          payload={activeCheckInPayload}
-          onAnsweredPrayed={() => handlePrayerCheckInAnswer('prayed')}
-          onAnsweredNotYet={() => handlePrayerCheckInAnswer('not-yet')}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </LanguageProvider>
   );
 }

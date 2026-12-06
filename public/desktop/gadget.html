@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <title>Rafiq</title>
@@ -19,6 +19,21 @@
         user-select: none;
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
+      }
+      body.rtl {
+        font-family: "Vazirmatn", "Cairo", "Segoe UI", Tahoma, sans-serif;
+      }
+      body.lang-ar,
+      body.lang-ar .prayer-name,
+      body.lang-ar .clock,
+      body.lang-ar .countdown,
+      body.lang-ar .lock-hint,
+      body.lang-ar .alert-cat,
+      body.lang-ar .alert-app,
+      body.lang-ar .alert-body,
+      body.lang-ar .alert-foot,
+      body.lang-ar .alert-close {
+        font-family: "Amiri", "Traditional Arabic", "Geeza Pro", serif;
       }
       svg {
         shape-rendering: geometricPrecision;
@@ -113,18 +128,30 @@
         gap: 8px;
         flex-shrink: 0;
       }
-      .arabic {
-        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
-        font-size: 21px;
+      .prayer-name {
+        font-size: 16px;
         font-weight: 700;
         color: #e2c275;
-        line-height: 1;
-      }
-      .name {
-        font-size: 14px;
-        font-weight: 600;
-        color: #ffffff;
+        line-height: 1.1;
         white-space: nowrap;
+      }
+      body.rtl .prayer-name {
+        font-family: "Amiri", "Cairo", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 20px;
+      }
+      .prayer-name-ar {
+        display: none;
+        font-family: "Amiri", "Cairo", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 16px;
+        font-weight: 700;
+        color: rgba(226, 194, 117, 0.94);
+        line-height: 1.1;
+        white-space: nowrap;
+        direction: rtl;
+        unicode-bidi: isolate;
+      }
+      body.lang-default .prayer-name-ar {
+        display: inline;
       }
       .clock {
         font-family: "Cascadia Mono", "Consolas", monospace;
@@ -132,6 +159,8 @@
         color: #cbd5e1;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+        direction: ltr;
+        unicode-bidi: isolate;
       }
       .divider {
         width: 1px;
@@ -150,6 +179,8 @@
         font-variant-numeric: tabular-nums;
         color: #ffffff;
         line-height: 1.2;
+        direction: ltr;
+        unicode-bidi: isolate;
       }
       .lock-hint {
         font-size: 11px;
@@ -192,6 +223,8 @@
         overflow: hidden;
         text-overflow: ellipsis;
         margin-top: 2px;
+        direction: ltr;
+        unicode-bidi: isolate;
       }
       .alert-close {
         width: 24px;
@@ -209,30 +242,9 @@
         background: rgba(148, 163, 184, 0.16);
         color: #ffffff;
       }
-      .alert-row {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      .alert-en {
-        font-size: 12px;
-        font-weight: 600;
-        color: #ffffff;
-      }
-      .alert-ar {
-        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
-        font-size: 17px;
-        font-weight: 700;
-        color: #e2c275;
-        line-height: 1;
-      }
-      .alert-msg-ar {
-        font-family: "Amiri", "Traditional Arabic", "Segoe UI", serif;
-        font-size: 14px;
-        color: #e2e8f0;
-        direction: rtl;
-        text-align: right;
+      .alert-body {
+        font-size: 13px;
+        color: #f1f5f9;
         line-height: 1.45;
       }
       .alert-foot {
@@ -254,13 +266,13 @@
             <img
               id="g-icon"
               class="brand-icon"
-              src="../assets/icon.png"
-              alt="Rafiq"
+              src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png"
+              alt=""
             />
 
             <div class="prayer-col">
-              <span id="g-ar" class="arabic">المغرب</span>
-              <span id="g-en" class="name">Maghrib</span>
+              <span id="g-name" class="prayer-name">--</span>
+              <span id="g-name-ar" class="prayer-name-ar"></span>
               <span id="g-time" class="clock">--:--</span>
             </div>
 
@@ -268,102 +280,117 @@
 
             <div class="meta-col">
               <div id="g-countdown" class="countdown">--:--:--</div>
-              <div id="g-lock" class="lock-hint">Lock --:--</div>
+              <div id="g-lock" class="lock-hint">--:--</div>
             </div>
           </div>
 
           <div id="g-alert-ext" class="alert-ext">
             <div class="alert-head">
               <div class="alert-meta">
-                <div id="a-cat" class="alert-cat">Fullscreen Game Detected</div>
-                <div id="a-app" class="alert-app">Active PC Workload</div>
+                <div id="a-cat" class="alert-cat"></div>
+                <div id="a-app" class="alert-app"></div>
               </div>
-              <button id="a-close" class="alert-close" type="button" title="Dismiss">&times;</button>
+              <button id="a-close" class="alert-close" type="button">&times;</button>
             </div>
-            <div class="alert-row">
-              <span id="a-en" class="alert-en">Screen lock in 30 min</span>
-              <span id="a-ar" class="alert-ar">صلاة المغرب</span>
-            </div>
-            <div id="a-msg-ar" class="alert-msg-ar">تنبيه مبكر: سيبدأ القفل التلقائي للشاشة خلال 30 دقيقة</div>
-            <div id="a-foot" class="alert-foot">Active video/audio pauses automatically right before lock &amp; Azan</div>
+            <div id="a-body" class="alert-body"></div>
+            <div id="a-foot" class="alert-foot"></div>
           </div>
         </div>
       </div>
     </div>
 
     <script>
-      const ALERT_LABELS = {
-        game: 'Fullscreen Game Detected',
-        movie: 'Fullscreen Movie / Video Detected',
-        render: '3D / Video Render Detected',
-      };
+      (function () {
+        const invoke = (cmd, args) =>
+          window.__TAURI__?.core?.invoke
+            ? window.__TAURI__.core.invoke(cmd, args)
+            : Promise.resolve();
+        const listen = (ev, cb) =>
+          window.__TAURI__?.event?.listen
+            ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
+            : Promise.resolve();
 
-      document.getElementById('gadget-card').addEventListener('click', () => {
-        window.rafiqDesktop.openMainWindow();
-      });
-
-      document.getElementById('a-close').addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.body.classList.remove('has-alert');
-        window.rafiqDesktop.hideFloatingAlert();
-      });
-
-      window.rafiqDesktop.onGadgetOrigin((origin) => {
-        if (origin) {
-          document.getElementById('g-icon').src =
-            origin + '/assets/aistudio/Rafiq_Icon_b1df2eb7.png';
+        let activeLang = 'default';
+        const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+        function fmtAr(val) {
+          const s = String(val == null ? '' : val);
+          return activeLang === 'ar'
+            ? s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)])
+            : s;
         }
-      });
 
-      window.rafiqDesktop.onGadgetState((state) => {
-        if (state && state.expanded) {
-          document.body.classList.add('expanded');
-        } else {
-          document.body.classList.remove('expanded');
+        function applyDirection(dir, lang) {
+          const isRtl = dir === 'rtl';
+          if (lang) activeLang = lang;
+          document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+          if (lang) document.documentElement.lang = lang === 'default' ? 'en' : lang;
+          document.body.classList.toggle('rtl', isRtl);
+          document.body.classList.toggle('lang-ar', activeLang === 'ar');
+          document.body.classList.toggle('lang-default', activeLang === 'default');
         }
-      });
 
-      window.rafiqDesktop.onGadgetData((data) => {
-        if (!data) return;
-        document.getElementById('g-ar').textContent = data.nameAr || '';
-        document.getElementById('g-en').textContent = data.nameEn || '';
-        document.getElementById('g-time').textContent = data.prayerClock || '--:--';
-        document.getElementById('g-countdown').textContent = data.countdown || '--:--:--';
-        const prefix = data.isRamadanActive ? 'رمضان · ' : '';
-        document.getElementById('g-lock').textContent =
-          prefix + 'Lock at ' + (data.lockClock || '--:--');
-      });
+        document.getElementById('gadget-card').addEventListener('click', () => {
+          void invoke('rafiq_open_main_window');
+        });
 
-      window.rafiqDesktop.onGadgetAlert((data) => {
-        if (!data) {
+        document.getElementById('a-close').addEventListener('click', (e) => {
+          e.stopPropagation();
           document.body.classList.remove('has-alert');
-          return;
-        }
-        document.getElementById('a-cat').textContent =
-          ALERT_LABELS[data.activityCategory] || 'Fullscreen Activity Detected';
-        const gpu = data.gpuLoadPct > 0 ? ' · GPU ' + Math.round(data.gpuLoadPct) + '%' : '';
-        document.getElementById('a-app').textContent = (data.appName || 'Active App') + gpu;
-        const isFinalReminder = data.minutesUntilLock <= 10;
-        document.getElementById('a-en').textContent =
-          (isFinalReminder ? 'Final reminder: ' : '') +
-          'Screen lock in ' +
-          data.minutesUntilLock +
-          ' min · ' +
-          (data.prayerNameEn || '');
-        document.getElementById('a-ar').textContent = 'صلاة ' + (data.prayerNameAr || '');
-        document.getElementById('a-msg-ar').textContent = isFinalReminder
-          ? 'تنبيه أخير: سيبدأ القفل التلقائي للشاشة خلال ' +
-            data.minutesUntilLock +
-            ' دقائق · احفظ عملك أو لعبتك الآن'
-          : 'تنبيه مبكر: سيبدأ القفل التلقائي للشاشة خلال ' +
-            data.minutesUntilLock +
-            ' دقيقة · احفظ عملك أو لعبتك';
-        document.getElementById('a-foot').textContent = data.pauseMediaEnabled
-          ? 'Active video/audio pauses automatically right before lock & Azan'
-          : 'Save your progress before automatic prayer lock begins';
-        document.body.classList.add('has-alert');
-        document.body.classList.add('expanded');
-      });
+          void invoke('rafiq_hide_floating_alert');
+        });
+
+        void listen('rafiq:gadget-state', (state) => {
+          if (state && state.expanded) {
+            document.body.classList.add('expanded');
+          } else {
+            document.body.classList.remove('expanded');
+          }
+        });
+
+        void listen('rafiq:gadget-data', (data) => {
+          if (!data) return;
+          applyDirection(data.dir, data.language);
+          document.getElementById('g-name').textContent =
+            data.prayerName || (data.dir === 'rtl' ? data.nameAr : data.nameEn) || '';
+          document.getElementById('g-name-ar').textContent =
+            activeLang === 'default' && data.nameAr ? data.nameAr : '';
+          document.getElementById('g-time').textContent = fmtAr(data.prayerClock || '--:--');
+          document.getElementById('g-countdown').textContent = fmtAr(data.countdown || '--:--:--');
+          document.getElementById('g-lock').textContent = fmtAr(
+            data.lockLabel || data.lockClock || '--:--'
+          );
+        });
+
+        void listen('rafiq:gadget-alert', (data) => {
+          if (!data) {
+            document.body.classList.remove('has-alert');
+            return;
+          }
+          if (data.dir || data.language) {
+            applyDirection(data.dir, data.language);
+          }
+          document.getElementById('a-cat').textContent = fmtAr(data.titleText || '');
+          const gpu =
+            data.gpuLoadPct > 0 ? ' · ' + fmtAr(Math.round(data.gpuLoadPct)) + '%' : '';
+          document.getElementById('a-app').textContent = (data.appName || '') + gpu;
+          document.getElementById('a-body').textContent = fmtAr(data.bodyText || '');
+          const footEl = document.getElementById('a-foot');
+          if (data.pauseMediaEnabled && data.pauseMediaText) {
+            footEl.textContent = fmtAr(data.pauseMediaText);
+            footEl.style.display = 'block';
+          } else {
+            footEl.textContent = '';
+            footEl.style.display = 'none';
+          }
+          if (data.dismissLabel) {
+            document.getElementById('a-close').title = data.dismissLabel;
+          }
+          document.body.classList.add('has-alert');
+          document.body.classList.add('expanded');
+        });
+
+        void invoke('rafiq_overlay_ready', { kind: 'gadget' });
+      })();
     </script>
   </body>
 </html>

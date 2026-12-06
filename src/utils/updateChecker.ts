@@ -7,7 +7,7 @@ export interface GitHubUpdateInfo {
 }
 
 const RAW_ENV_VERSION = String(import.meta.env?.VITE_APP_VERSION || '').trim();
-export const APP_VERSION = RAW_ENV_VERSION.replace(/^v/i, '') || '2.2.1';
+export const APP_VERSION = RAW_ENV_VERSION.replace(/^v/i, '') || '4.0.0';
 export const DEFAULT_GITHUB_REPO = String(import.meta.env?.VITE_GITHUB_REPO || '').trim();
 
 const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -47,7 +47,7 @@ export async function checkGitHubReleaseUpdate(
 ): Promise<GitHubUpdateInfo | null> {
   const bridge = typeof window !== 'undefined' ? window.rafiqDesktop : undefined;
 
-  if (bridge?.isElectron && bridge.checkForUpdates) {
+  if (bridge?.isDesktop && bridge.checkForUpdates) {
     try {
       const res = await bridge.checkForUpdates(repoOverride || DEFAULT_GITHUB_REPO || undefined);
       if (res && res.ok && res.latestVersion && res.releaseUrl) {

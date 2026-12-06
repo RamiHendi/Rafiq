@@ -1,3 +1,5 @@
+import { AppLanguage } from '../i18n/types';
+
 export type ObligatoryPrayerId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type PrayerTimelineId = ObligatoryPrayerId | 'sunrise';
 
@@ -23,7 +25,8 @@ export type NavSection =
   | 'azkar'
   | 'lock'
   | 'azan'
-  | 'location';
+  | 'location'
+  | 'language';
 
 export type RamadanMoodId =
   | 'egypt-levant'
@@ -93,6 +96,7 @@ export interface AppSettings {
   ramadan: RamadanConfig;
   timeFormat: '12h' | '24h';
   theme: 'light' | 'dark';
+  language: AppLanguage;
 }
 
 export interface ComputedPrayerEntry {
@@ -162,8 +166,16 @@ export interface PrayerCheckInPayload {
   prayerId: ObligatoryPrayerId;
   prayerNameAr: string;
   prayerNameEn: string;
+  prayerNameLocalized?: string;
   dateKey: string;
   theme: 'light' | 'dark';
+  language?: AppLanguage;
+  dir?: 'ltr' | 'rtl';
+  badgeText?: string;
+  questionText?: string;
+  yesLabel?: string;
+  noLabel?: string;
+  reminderNote?: string;
 }
 
 export interface PrayerCheckInResponse {
@@ -197,6 +209,7 @@ export interface DetectedActivityState {
 export interface FloatingEarlyAlertPayload {
   prayerNameAr: string;
   prayerNameEn: string;
+  prayerNameLocalized?: string;
   minutesUntilLock: number;
   lockClock: string;
   prayerClock: string;
@@ -204,4 +217,10 @@ export interface FloatingEarlyAlertPayload {
   appName: string;
   gpuLoadPct: number;
   pauseMediaEnabled: boolean;
+  language?: AppLanguage;
+  dir?: 'ltr' | 'rtl';
+  titleText?: string;
+  bodyText?: string;
+  pauseMediaText?: string;
+  dismissLabel?: string;
 }

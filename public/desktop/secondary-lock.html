@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Rafiq Lock</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 35%, #11242b 0%, #070b0f 78%);
+        color: #f8fafc;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+      body.lang-ar {
+        font-family: "Amiri", "Traditional Arabic", "Geeza Pro", serif;
+      }
+      .box {
+        max-width: 680px;
+        padding: 36px 42px;
+        border-radius: 22px;
+        background: rgba(11, 18, 26, 0.78);
+        border: 1px solid rgba(200, 162, 78, 0.35);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      }
+      .icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 14px;
+        margin: 0 auto 18px;
+        display: block;
+      }
+      .title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #e2c275;
+        line-height: 1.35;
+      }
+      .subtitle {
+        margin-top: 12px;
+        font-size: 16px;
+        color: #cbd5e1;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <img class="icon" src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png" alt="" />
+      <div id="s-title" class="title">Prayer Time Sanctuary</div>
+      <div id="s-subtitle" class="subtitle">
+        Complete the confirmation on your primary monitor to unlock.
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const invoke = (cmd, args) =>
+          window.__TAURI__?.core?.invoke
+            ? window.__TAURI__.core.invoke(cmd, args)
+            : Promise.resolve();
+        const listen = (ev, cb) =>
+          window.__TAURI__?.event?.listen
+            ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
+            : Promise.resolve();
+
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'Escape' || (e.altKey && e.key === 'F4')) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          },
+          true
+        );
+
+        void listen('rafiq:secondary-lock-data', (data) => {
+          if (!data) return;
+          const isRtl = data.dir === 'rtl';
+          document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+          if (data.language) document.documentElement.lang = data.language;
+          document.body.classList.toggle('lang-ar', data.language === 'ar');
+          if (data.title) document.getElementById('s-title').textContent = data.title;
+          if (data.subtitle) document.getElementById('s-subtitle').textContent = data.subtitle;
+        });
+
+        void invoke('rafiq_overlay_ready', { kind: 'secondary-lock' });
+      })();
+    </script>
+  </body>
+</html>

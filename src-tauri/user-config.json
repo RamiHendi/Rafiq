@@ -57,5 +57,6 @@
     "quranReminderEnabled": true
   },
   "timeFormat": "12h",
-  "theme": "dark"
+  "theme": "dark",
+  "language": "default"
 }

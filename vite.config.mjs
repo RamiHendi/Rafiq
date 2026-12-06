@@ -4,6 +4,11 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  clearScreen: false,
+  server: {
+    port: 3000,
+    strictPort: true,
+  },
   define: {
     'import.meta.env.VITE_HIDE_WINDOWS_EXPORT': JSON.stringify('true'),
   },
@@ -11,7 +16,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
-    target: 'chrome130',
+    target: 'chrome120',
     cssMinify: true,
     reportCompressedSize: false,
   },

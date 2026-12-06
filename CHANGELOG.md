@@ -5,7 +5,30 @@ All notable changes to **Rafiq** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.0] - 2026-12-05
+
+### Added
+- **Original English/Arabic Bilingual `Default` Mode**: Restored the classic mixed English UI with authentic Arabic Islamic texts (prayer names, Hijri dates, Azkar & Duas, synced Azan phrases, Arabic unlock confirmation, and Arabic post-prayer check-in) as the **Default** option placed first before **English** in `Language Control`, while preserving all six dedicated pure languages (**English**, **Arabic**, **French**, **Spanish**, **Russian**, and **Persian**).
+
+### Changed
+- **100% Native Rust Desktop Architecture (Tauri v2 + Windows WebView2)**: Replaced Electron completely with a compiled native Rust backend powered by Tauri v2 and Windows WebView2 — zero Electron, zero bundled Chromium, and zero Node.js runtime in the installed desktop app.
+- **Direct Native Windows APIs (Zero PowerShell)**: Rewrote all Windows OS integrations directly in Rust using Microsoft's official `windows` crate — including in-process WASAPI Volume Mixer isolation (muting all external apps except Rafiq and its WebView2 child process tree with crash-safe restore), WinRT GSMTC media pause, Win32 foreground & PDH 3D GPU activity sensing, WinRT Windows Location Services, native HKCU Registry startup, and `rustls` GitHub release checks.
+- **Dual Windows Release Outputs (NSIS Setup Installer + Standalone Portable EXE)**: Updated the Windows builder and GitHub Actions workflow (`windows-latest`) to automatically produce and publish both `Rafiq-Setup-<version>.exe` (with custom NSIS pre-install/uninstall tray shutdown hooks) and `Rafiq-Portable-<version>.exe` (auto-detecting portable mode and storing data locally in `RafiqData/`).
+
+### Fixed
+- **Fixed Fullscreen `Lock Screen` Layout for Long Duas (All Languages)**: Pinned the top date bar, prayer title band, unlock confirmation button (`الحمد لله على نعمة الصلاة`), and footer into fixed vertical regions so long Prophetic supplications (such as *Sahih al-Bukhari 1166*, *Sunan Abi Dawud 1425*, *Jami at-Tirmidhi 3502*, and *Jami at-Tirmidhi 3551*) spread horizontally across the screen width with responsive typography and never shift or push the unlock button off-screen in any language.
+- **Arabic RTL Numeric Alignment**: Fixed right-alignment of clock times and counters under **«الثلث الأخير من الليل»**, **«صلوات اليوم المؤداة»**, dashboard countdowns, and Ramadan time metrics in Arabic and Persian RTL layouts.
+
+## [3.0.0] - 2026-12-01 (Stable)
+
+### Added
+- **6-Language Separation & `Language Control` Menu**: Added `Language Control` as the fourth entry under `Settings` (directly after `Location & Method`), supporting **English**, **Arabic**, **French**, **Spanish**, **Russian**, and **Persian** with strictly separated single-language interfaces (zero mixed Arabic/English text across all views, `Today's Schedule`, `Hijri Calendar`, Azkar & Duas, `Azan Audio`, `Lock Screen`, `Top-center hover-edge gadget`, post-prayer check-in popup, secondary monitor lock overlay, and Windows system tray).
+- **Full Right-to-Left (RTL) UI Mirroring**: Automatically mirrors the entire interface, sidebar, navigation, tables, controls, and desktop overlays right-to-left when **Arabic** or **Persian** is active, with dedicated Arabic, Persian, and Cyrillic typography.
+- **Restart-to-Apply Language Switching**: Selecting a new language in `Language Control` prompts for confirmation that the app needs to close and restart, then persists the selection and relaunches Rafiq cleanly with the chosen language and orientation applied across all desktop windows and tray menus.
+
+### Changed
+- **3.0.0 Stable Release Milestone**: Promoted Rafiq to **v3.0.0 Stable**, displaying `Current Version: 3.0.0 Stable` in the left sidebar and updating the automated GitHub Release workflow to publish bilingual (English & Arabic) release notes under `Rafiq v3.0.0 Stable`.
+- **Cleaner `Azan Audio` Interface**: Removed the extra technical subtitle beneath `Authentic Muezzin Voices (48 High-Fidelity Reciters)` and the extra helper text beneath `Dedicated Dawn Azan for Fajr` for a cleaner, more focused layout.
 
 ## [2.2.1] - 2026-12-01
 
@@ -70,7 +93,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 يتبع هذا الملف تنسيق [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ونظام الترقيم الدلالي [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.0] - 2026-12-05
+
+### إضافات جديدة (Added)
+- **استعادة الواجهة الأصلية ثنائية اللغة (إنجليزي / عربي) كخيار `Default`**: إضافة خيار `Default` (`الافتراضي`) كأول خيار قبل اللغة الإنجليزية في قائمة `Language Control` وجعله الوضع الافتراضي للتطبيق، مع الإبقاء على اللغات الست المفصولة تماماً (**الإنجليزية**، **العربية**، **الفرنسية**، **الإسبانية**، **الروسية**، و**الفارسية**).
+
+### تحسينات وتعديلات (Changed)
+- **معمارية سطح مكتب أصلية بالكامل بلغة Rust (Tauri v2 + Windows WebView2)**: استبدال Electron بالكامل بخلفية Rust أصلية مُجمّعة تعمل بـ Tauri v2 وWindows WebView2 — بدون Electron وبدون متصفح Chromium مُضمّن وبدون بيئة Node.js داخل التطبيق المثبّت.
+- **واجهات برمجة Windows الأصلية مباشرة بدون PowerShell**: إعادة كتابة جميع تكاملات نظام Windows مباشرة بلغة Rust باستخدام حزمة Microsoft `windows` الرسمية — بما في ذلك عزل صوت Windows Volume Mixer عبر WASAPI داخل العملية (كتم جميع التطبيقات الخارجية باستثناء Rafiq وعمليات WebView2 التابعة له مع الاستعادة الآمنة بعد الانقطاع المفاجئ)، وإيقاف الوسائط عبر WinRT GSMTC، واستشعار الألعاب وكارت الشاشة 3D عبر Win32 وPDH، وخدمات الموقع عبر WinRT، والتشغيل التلقائي عبر Registry، وفحص تحديثات GitHub عبر `rustls`.
+- **نسختان تلقائيتان لإصدارات Windows (مثبّت NSIS + نسخة محمولة Portable EXE)**: تحديث حزمة البناء وسير عمل GitHub Actions (`windows-latest`) لإنتاج ونشر كلٍّ من `Rafiq-Setup-<version>.exe` (مع إغلاق تلقائي للنسخة العاملة في شريط المهام قبل الترقية) و`Rafiq-Portable-<version>.exe` (تكتشف الوضع المحمول تلقائياً وتحفظ البيانات محلياً في `RafiqData/`).
+
+### إصلاحات (Fixed)
+- **تثبيت عناصر `Lock Screen` وتمدد الأدعية الطويلة أفقياً في جميع اللغات**: تثبيت الشريط العلوي واسم الصلاة وزر تأكيد الفتح (`الحمد لله على نعمة الصلاة`) والتذييل في مواقع ثابتة لا تتحرك، مع توسيع بطاقة الدعاء أفقياً لاستغلال المساحة الفارغة يميناً ويساراً وتكييف حجم الخط تلقائياً عند عرض الأدعية النبوية الطويلة (مثل *صحيح البخاري 1166* و*سنن أبي داود 1425* و*جامع الترمذي 3502* و*3551*) لمنع إزاحة أي عنصر أو خروج زر الفتح من الشاشة في جميع اللغات.
+- **محاذاة الأرقام والأوقات لليمين في الواجهة العربية**: ضبط محاذاة وقت **«الثلث الأخير من الليل»** وعداد **«صلوات اليوم المؤداة»** والعدّادات الزمنية لليمين بشكل متناسق في واجهات RTL.
+
+## [3.0.0] - 2026-12-01 (Stable)
+
+### إضافات جديدة (Added)
+- **فصل اللغات بالكامل وإضافة قائمة `Language Control`**: إضافة `Language Control` كعنصر رابع داخل قسم `Settings` (مباشرة بعد `Location & Method`) لدعم 6 لغات كاملة ومفصولة تماماً: **الإنجليزية**، **العربية**، **الفرنسية**، **الإسبانية**، **الروسية**، و**الفارسية** دون أي خلط بين اللغات في جميع صفحات التطبيق (`Today's Schedule`، `Hijri Calendar`، الأذكار والأدعية، `Azan Audio`، `Lock Screen`، `Top-center hover-edge gadget`، نافذة التحقق بعد الصلاة، شاشة القفل الثانوية، وقائمة شريط المهام في Windows).
+- **عكس كامل للواجهة من اليمين إلى اليسار (RTL)**: عكس اتجاه الواجهة بالكامل والشريط الجانبي والقوائم والجداول وعناصر التحكم والنوافذ المنبثقة تلقائياً لليمين عند اختيار **العربية** أو **الفارسية**، مع خطوط مخصصة للغة العربية والفارسية والسيريلية.
+- **إعادة التشغيل التلقائي لتطبيق اللغة الجديدة**: عند اختيار لغة جديدة في `Language Control` تظهر رسالة تأكيد توضح حاجة التطبيق للإغلاق وإعادة التشغيل لتطبيق التغيير، وعند تأكيد المستخدم يُغلق التطبيق ويُعاد تشغيله تلقائياً باللغة والاتجاه المختارين.
+
+### تحسينات وتعديلات (Changed)
+- **إصدار 3.0.0 المستقر (Stable)**: ترقية Rafiq إلى الإصدار **v3.0.0 Stable** مع عرض `Current Version: 3.0.0 Stable` في الشريط الجانبي الأيسر، وتحديث سير عمل GitHub Release لنشر ملاحظات الإصدار باللغتين الإنجليزية والعربية تلقائياً بعنوان `Rafiq v3.0.0 Stable`.
+- **واجهة أنظف لصفحة `Azan Audio`**: إزالة النص الفرعي التقني أسفل `Authentic Muezzin Voices (48 High-Fidelity Reciters)` وإزالة النص التوضيحي الإضافي أسفل `Dedicated Dawn Azan for Fajr` لمظهر أكثر بساطة ووضوحاً.
 
 ## [2.2.1] - 2026-12-01
 

@@ -6,22 +6,24 @@ import {
 } from 'lucide-react';
 import {
   getSyncedAzanPhraseState,
-  POST_AZAN_DUA,
   PREDEFINED_AZAN_TRACKS,
-  UNLOCK_PHRASE_ARABIC,
-  UNLOCK_PHRASE_ENGLISH,
 } from '../data/azanTracks';
-import { PRAYER_SUNNAH_GUIDE } from '../data/spiritualContent';
+import { getDictionary, useI18n } from '../i18n/LanguageContext';
+import {
+  localizeAzanPhrase,
+  localizeAzanTrack,
+  localizeSingleDua,
+} from '../i18n/spiritualLocales';
 import { ActiveLockSession, AppSettings } from '../types/prayer';
 import { AzanPlaybackSnapshot } from '../utils/azanAudioEngine';
-import { formatMinutesSeconds, formatPrayerClock } from '../utils/prayerEngine';
+import { formatMinutesSeconds } from '../utils/prayerEngine';
 
 interface FullscreenLockOverlayProps {
   session: ActiveLockSession;
   settings: AppSettings;
   isRamadanActive?: boolean;
-  hijriAr: string;
-  gregorianEn: string;
+  hijriAr?: string;
+  gregorianEn?: string;
   playback: AzanPlaybackSnapshot;
   onUnlockConfirmed: () => void;
 }
@@ -33,15 +35,32 @@ export function FullscreenLockOverlay({
   settings,
   isRamadanActive = false,
   hijriAr,
-  gregorianEn,
   playback,
   onUnlockConfirmed,
 }: FullscreenLockOverlayProps) {
+  const {
+    lang,
+    dir,
+    isRtl,
+    isBilingualDefault,
+    t,
+    format,
+    formatDigits,
+    getPrayerName,
+    getPrayerTitle,
+    localizeCity,
+    formatHijriDate,
+    formatGregorianDate,
+    formatClock,
+  } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
-  const [escapeAttempted, setEscapeAttempted] = useState(false);
 
   const isUnlocked = session.phase === 'awaiting-confirmation';
-  const sunnahInfo = PRAYER_SUNNAH_GUIDE[session.prayerId];
+  const sunnahInfo = t.sunnahGuides[session.prayerId];
+  const arDict = useMemo(() => getDictionary('ar'), []);
+  const arSunnahInfo = arDict.sunnahGuides[session.prayerId];
+  const prayerName = getPrayerName(session.prayerId);
+  const prayerTitle = getPrayerTitle(session.prayerId);
 
   const activeTrackId = useMemo(() => {
     const configuredTrackId =
@@ -63,10 +82,32 @@ export function FullscreenLockOverlay({
     [activeTrackId, playback.currentTime, playback.progress, playback.sourceMode, session.prayerId]
   );
 
+  const activePhraseText = useMemo(
+    () => localizeAzanPhrase(syncedAzan.activePhrase, lang),
+    [syncedAzan.activePhrase, lang]
+  );
+
   const activeTrackLabel = useMemo(() => {
-    const found = PREDEFINED_AZAN_TRACKS.find((t) => t.id === activeTrackId);
-    return found ? `${found.nameAr} · ${found.name}` : 'Makkah — Masjid al-Haram';
-  }, [activeTrackId]);
+    const found = PREDEFINED_AZAN_TRACKS.find((tr) => tr.id === activeTrackId);
+    if (!found) return t.azanAudio.title;
+    const locName = localizeAzanTrack(found, lang).name;
+    return isBilingualDefault && found.nameAr ? `${locName} · ${found.nameAr}` : locName;
+  }, [activeTrackId, isBilingualDefault, lang, t.azanAudio.title]);
+
+  const localizedNewDua = useMemo(
+    () => localizeSingleDua(session.newDua, lang),
+    [session.newDua, lang]
+  );
+
+  const headerHijri = useMemo(
+    () => formatHijriDate(session.prayerTime),
+    [formatHijriDate, session.prayerTime]
+  );
+
+  const headerGregorian = useMemo(
+    () => formatGregorianDate(session.prayerTime),
+    [formatGregorianDate, session.prayerTime]
+  );
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -85,7 +126,6 @@ export function FullscreenLockOverlay({
         if (e.key === 'Escape' || e.key === 'F11' || (e.altKey && e.key === 'F4')) {
           e.preventDefault();
           e.stopPropagation();
-          setEscapeAttempted(true);
         }
       }
     };
@@ -109,14 +149,49 @@ export function FullscreenLockOverlay({
         )
       : 0;
 
+  const duaLengthMetrics = useMemo(() => {
+    const arLen = localizedNewDua.arabicText?.length ?? 0;
+    const textLen = localizedNewDua.text.length;
+    const combinedLen = isBilingualDefault ? arLen + textLen : textLen;
+    const isVeryLong = isBilingualDefault
+      ? combinedLen > 700 || arLen > 340 || textLen > 420
+      : isRtl
+        ? textLen > 360
+        : textLen > 420;
+    const isLong =
+      !isVeryLong &&
+      (isBilingualDefault
+        ? combinedLen > 400 || arLen > 210 || textLen > 250
+        : isRtl
+          ? textLen > 200
+          : textLen > 240);
+    const isMedium =
+      !isVeryLong &&
+      !isLong &&
+      (isBilingualDefault ? combinedLen > 220 : textLen > 140);
+
+    const containerWidthClass =
+      isVeryLong || isLong
+        ? 'max-w-[min(96vw,1600px)]'
+        : isMedium
+          ? 'max-w-6xl'
+          : 'max-w-4xl';
+
+    return {
+      isVeryLong,
+      isLong,
+      containerWidthClass,
+    };
+  }, [isBilingualDefault, isRtl, localizedNewDua.arabicText, localizedNewDua.text]);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${session.prayerNameEn} Prayer Fullscreen Lock`}
-      className="fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-[#070B0E] text-[#F4F5F7] flex flex-col justify-between select-none"
+      aria-label={`${prayerTitle} — ${t.lockOverlay.lockBadge}`}
+      dir={dir}
+      className="fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-[#070B0E] text-[#F4F5F7] flex flex-col select-none"
     >
-
       {!imageFailed && (
         <img
           src={BACKDROP_IMAGE}
@@ -133,80 +208,157 @@ export function FullscreenLockOverlay({
         className="fixed inset-0 bg-gradient-to-b from-[#070B0E]/85 via-[#070B0E]/75 to-[#070B0E]/95 pointer-events-none"
       />
 
-      <div className="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10 pt-[clamp(1rem,2.4vh,1.75rem)] pb-2 flex items-center justify-center shrink-0">
+      {/* Fixed Top Meta Header */}
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pt-[clamp(0.85rem,2.1vh,1.5rem)] pb-2 flex items-center justify-center shrink-0">
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-300 tracking-wide text-center">
-          <span className="font-medium text-white">{settings.location.city}</span>
+          <span className="font-medium text-white">{localizeCity(settings.location.city)}</span>
           <span aria-hidden="true" className="text-slate-500">·</span>
-          <span>{gregorianEn}</span>
+          <span>{headerGregorian}</span>
           <span aria-hidden="true" className="text-slate-500">·</span>
-          <span className="font-arabic text-base text-[#D9BA6C]">{hijriAr}</span>
+          <span className={`text-[#D9BA6C] ${isRtl ? 'font-arabic text-base' : 'font-medium'}`}>
+            {headerHijri}
+          </span>
+          {isBilingualDefault && hijriAr && (
+            <>
+              <span aria-hidden="true" className="text-slate-500">·</span>
+              <span dir="rtl" className="font-arabic text-base text-[#D9BA6C]">
+                {hijriAr}
+              </span>
+            </>
+          )}
         </div>
+      </header>
+
+      {/* Fixed Prayer Title Band — pinned in place regardless of phase or Dua length */}
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10 pt-[clamp(0.4rem,1.4vh,1rem)] pb-[clamp(0.4rem,1.2vh,0.85rem)] text-center shrink-0 space-y-1">
+        <p className="text-xs sm:text-sm font-medium text-slate-400 tracking-wide text-center">
+          {session.phase === 'pre-prayer' && (
+            <>
+              {t.lockOverlay.phasePrePrayer} · {t.lockOverlay.scheduledTime}{' '}
+              <span dir="ltr">
+                {formatClock(
+                  session.prayerTime,
+                  settings.timeFormat,
+                  settings.location.timezone
+                )}
+              </span>
+            </>
+          )}
+          {session.phase === 'azan-playing' && t.lockOverlay.phaseAzanPlaying}
+          {session.phase === 'awaiting-confirmation' && t.lockOverlay.phaseAwaitingConfirm}
+        </p>
+
+        {isBilingualDefault ? (
+          <div className="space-y-0.5">
+            <h2
+              dir="rtl"
+              className="font-arabic font-bold text-[#E2C275] leading-[1.12] text-[clamp(2.5rem,5.4vh,4.5rem)]"
+            >
+              صلاة {session.prayerNameAr}
+            </h2>
+            <p className="text-sm sm:text-base font-medium text-slate-300 tracking-wide">
+              {prayerTitle}
+            </p>
+          </div>
+        ) : (
+          <h2
+            className={`font-bold text-[#E2C275] leading-[1.12] tracking-normal ${
+              isRtl
+                ? 'font-arabic text-[clamp(2.75rem,5.8vh,4.75rem)]'
+                : 'text-[clamp(2.25rem,5vh,4rem)]'
+            }`}
+          >
+            {prayerTitle}
+          </h2>
+        )}
       </div>
 
-      <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-6 sm:px-10 py-2 text-center max-w-5xl mx-auto w-full">
-
-        <div className="space-y-1.5">
-          <p className="text-xs sm:text-sm font-medium text-slate-400 tracking-wide text-center">
-            {session.phase === 'pre-prayer' &&
-              `${settings.lock.leadMinutes}-Minute Pre-Prayer Screen Lock · Azan at ${formatPrayerClock(
-                session.prayerTime,
-                settings.timeFormat,
-                settings.location.timezone
-              )}`}
-            {session.phase === 'azan-playing' && 'Azan in Progress'}
-            {session.phase === 'awaiting-confirmation' &&
-              'Azan Completed · Tap below to unlock your PC'}
-          </p>
-
-          <h2 className="font-arabic text-[clamp(3.25rem,6.8vh,5.5rem)] font-bold text-[#E2C275] leading-[1.12] tracking-normal">
-            صلاة {session.prayerNameAr}
-          </h2>
-          <p className="text-[clamp(1.125rem,2.2vh,1.6rem)] font-semibold text-slate-100 tracking-wide">
-            {session.prayerNameEn} Prayer
-          </p>
-        </div>
-
+      {/* Dedicated Flexible Middle Stage — expands horizontally so static elements never shift */}
+      <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-10 py-1 text-center overflow-hidden">
         {session.phase === 'pre-prayer' && (
-          <div className="mt-[clamp(1rem,2.8vh,2rem)] w-full max-w-3xl space-y-[clamp(0.85rem,2.2vh,1.5rem)]">
+          <div className="w-full max-w-3xl max-h-full flex flex-col items-center justify-center gap-[clamp(0.75rem,2vh,1.35rem)]">
             <div>
-              <div className="font-mono text-[clamp(3.5rem,7.8vh,5.5rem)] font-semibold tabular-nums tracking-tight leading-none text-white">
-                {formatMinutesSeconds(session.remainingSecondsBeforeAzan)}
-              </div>
-              <p
-                className="mt-2.5 font-arabic text-[clamp(1.1rem,2.2vh,1.5rem)] text-slate-200 leading-relaxed"
-                dir="rtl"
+              <div
+                dir="ltr"
+                className="font-mono text-[clamp(3.25rem,7.2vh,5.25rem)] font-semibold tabular-nums tracking-tight leading-none text-white"
               >
-                باقٍ حتى أذان {session.prayerNameAr} — قم بتجديد وضوئك واستحضر نية الخشوع لله عز وجل
-              </p>
+                {formatDigits(formatMinutesSeconds(session.remainingSecondsBeforeAzan))}
+              </div>
+              {isBilingualDefault ? (
+                <div className="mt-2 space-y-1 max-w-2xl mx-auto">
+                  <p
+                    dir="rtl"
+                    className="font-arabic text-[clamp(1.1rem,2.2vh,1.5rem)] text-slate-100 leading-relaxed"
+                  >
+                    باقٍ حتى أذان {session.prayerNameAr} — قم بتجديد وضوئك واستحضر نية الخشوع لله عز وجل
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-400">
+                    {t.lockOverlay.prepareHint}
+                  </p>
+                </div>
+              ) : (
+                <p
+                  className={`mt-2 text-slate-200 leading-relaxed max-w-2xl mx-auto ${
+                    isRtl
+                      ? 'font-arabic text-[clamp(1.1rem,2.2vh,1.5rem)]'
+                      : 'text-[clamp(0.95rem,1.9vh,1.25rem)]'
+                  }`}
+                >
+                  {t.lockOverlay.prepareHint}
+                </p>
+              )}
             </div>
 
-            <div className="w-full max-w-xl mx-auto h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
+            <div className="w-full max-w-xl mx-auto h-1.5 bg-slate-800/90 rounded-full overflow-hidden shrink-0">
               <div
-                className="h-full bg-[#C8A24E] transition-transform duration-300 origin-left"
+                className="h-full bg-[#C8A24E] transition-transform duration-300 origin-left rtl:origin-right"
                 style={{ transform: `scaleX(${prePrayerProgressPct / 100})` }}
               />
             </div>
 
-            <div className="px-6 py-[clamp(0.9rem,2vh,1.35rem)] rounded-xl bg-[#0F161E]/80 border border-slate-800/90 space-y-2 text-center">
+            <div className="w-full px-6 py-[clamp(0.8rem,1.8vh,1.25rem)] rounded-xl bg-[#0F161E]/80 border border-slate-800/90 space-y-1.5 text-center">
               <p className="text-xs font-medium text-[#E2C275] tracking-wide">
-                {sunnahInfo.titleAr} · Prayer Sunnah Reminder
+                {sunnahInfo.title} · {t.lockOverlay.sunnahTitle}
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-arabic text-[clamp(1.25rem,2.4vh,1.75rem)] text-white" dir="rtl">
-                <span>قبل الفرض: {sunnahInfo.beforeAr}</span>
+              <div
+                className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-white ${
+                  isRtl
+                    ? 'font-arabic text-[clamp(1.15rem,2.2vh,1.55rem)]'
+                    : 'text-[clamp(0.9rem,1.7vh,1.1rem)] font-medium'
+                }`}
+              >
+                <span>
+                  {t.lockOverlay.sunnahBefore}: {sunnahInfo.before}
+                </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>بعد الفرض: {sunnahInfo.afterAr}</span>
+                <span>
+                  {t.lockOverlay.sunnahAfter}: {sunnahInfo.after}
+                </span>
               </div>
-              <p className="font-arabic text-[clamp(1.05rem,2vh,1.35rem)] text-[#D9BA6C]/95 leading-relaxed" dir="rtl">
-                {sunnahInfo.virtueAr}
+              {isBilingualDefault && arSunnahInfo?.virtue && (
+                <p
+                  dir="rtl"
+                  className="font-arabic text-[clamp(1rem,2vh,1.3rem)] text-[#E2C275] leading-relaxed"
+                >
+                  {arSunnahInfo.virtue}
+                </p>
+              )}
+              <p
+                className={`text-[#D9BA6C]/95 leading-relaxed ${
+                  isRtl
+                    ? 'font-arabic text-[clamp(1rem,2vh,1.3rem)]'
+                    : 'text-xs sm:text-sm italic'
+                }`}
+              >
+                {sunnahInfo.virtue}
               </p>
-              <p className="text-xs sm:text-sm text-slate-400">
-                {sunnahInfo.summaryEn} · {sunnahInfo.reference}
-              </p>
+              <p className="text-xs text-slate-400">{sunnahInfo.reference}</p>
               {isRamadanActive && (
-                <p className="pt-2 border-t border-slate-800 font-arabic text-base text-[#E2C275]" dir="rtl">
+                <p className="pt-2 border-t border-slate-800 text-xs sm:text-sm text-[#E2C275]">
+                  {t.ramadan.activeTag} ·{' '}
                   {session.prayerId === 'isha'
-                    ? 'شهر رمضان المعظم: تذكير بصلاة التراويح بعد صلاة العشاء · وورد قراءة القرآن (٤ صفحات)'
-                    : 'شهر رمضان المعظم: تذكير بورد قراءة القرآن (٤ صفحات بعد هذه الصلاة لختم القرآن في رمضان)'}
+                    ? t.ramadan.taraweehReminderTitle
+                    : t.ramadan.bestQuranTimes}
                 </p>
               )}
             </div>
@@ -214,164 +366,259 @@ export function FullscreenLockOverlay({
         )}
 
         {session.phase === 'azan-playing' && (
-          <div className="mt-[clamp(1rem,2.6vh,1.85rem)] w-full max-w-4xl space-y-[clamp(0.85rem,2.1vh,1.45rem)]">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 text-sm sm:text-base font-medium text-[#E2C275]">
+          <div className="w-full max-w-5xl max-h-full flex flex-col items-center justify-center gap-[clamp(0.75rem,1.9vh,1.35rem)]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 text-sm sm:text-base font-medium text-[#E2C275] shrink-0">
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-              <span>Listen and repeat after the Mu&apos;adhin</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span className="font-arabic text-[clamp(1.15rem,2.3vh,1.6rem)] font-bold" dir="rtl">استمع وردد وراء المؤذن</span>
+              <span className={isBilingualDefault ? 'font-arabic text-base sm:text-lg' : ''}>
+                {t.lockOverlay.azanProgressHint}
+              </span>
             </div>
 
-            <div className="min-h-[clamp(148px,21vh,228px)] flex flex-col items-center justify-center px-6 sm:px-10 py-[clamp(1.1rem,2.6vh,1.85rem)] rounded-2xl bg-[#0F161E]/85 border border-slate-800/90">
-              <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-[#E2C275]/85 mb-2">
-                <span>
-                  {syncedAzan.activeIndex + 1} / {syncedAzan.phrases.length}
+            <div className="w-full min-h-[clamp(140px,20vh,220px)] flex flex-col items-center justify-center px-6 sm:px-10 py-[clamp(1rem,2.4vh,1.75rem)] rounded-2xl bg-[#0F161E]/85 border border-slate-800/90 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-[#E2C275]/85">
+                <span dir="ltr">
+                  {formatDigits(`${syncedAzan.activeIndex + 1} / ${syncedAzan.phrases.length}`)}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {syncedAzan.activePhrase.isPostDua
-                    ? "دعاء بعد الأذان · Post-Azan Du'a"
-                    : syncedAzan.isFajrText
-                      ? 'أذان الفجر · Fajr Azan'
-                      : 'الأذان · Standard Azan'}
+                    ? t.lockOverlay.postAzanDuaHeader
+                    : t.lockOverlay.azanLiveHeader}
                 </span>
               </div>
-              <p
-                className={`font-arabic font-bold text-white ${
-                  syncedAzan.activePhrase.arabic.length > 65
-                    ? 'text-[clamp(1.75rem,3.5vh,2.75rem)] leading-[1.65]'
-                    : 'text-[clamp(2.45rem,5.6vh,4.35rem)] leading-[1.4]'
-                }`}
-                dir="rtl"
-              >
-                {syncedAzan.activePhrase.arabic}
-              </p>
-              <p className="mt-2.5 text-[clamp(0.95rem,1.9vh,1.3rem)] font-medium text-slate-200/90">
-                {syncedAzan.activePhrase.english}
-              </p>
+              {isBilingualDefault ? (
+                <>
+                  <p
+                    dir="rtl"
+                    className={`font-arabic font-bold text-white max-w-4xl text-center ${
+                      syncedAzan.activePhrase.arabic.length > 65
+                        ? 'text-[clamp(1.45rem,2.9vh,2.2rem)] leading-[1.65]'
+                        : 'text-[clamp(2.2rem,4.8vh,3.75rem)] leading-[1.4]'
+                    }`}
+                  >
+                    {syncedAzan.activePhrase.arabic}
+                  </p>
+                  <p className="text-xs sm:text-base text-slate-300 max-w-3xl leading-relaxed">
+                    {syncedAzan.activePhrase.english}
+                  </p>
+                </>
+              ) : (
+                <p
+                  dir={dir}
+                  className={`font-bold text-white max-w-4xl ${
+                    isRtl
+                      ? `font-arabic ${
+                          activePhraseText.length > 65
+                            ? 'text-[clamp(1.6rem,3.1vh,2.45rem)] leading-[1.65]'
+                            : 'text-[clamp(2.3rem,5.2vh,4rem)] leading-[1.4]'
+                        }`
+                      : activePhraseText.length > 85
+                        ? 'text-[clamp(1.1rem,2.2vh,1.65rem)] leading-relaxed'
+                        : 'text-[clamp(1.6rem,3.5vh,2.65rem)] leading-snug'
+                  }`}
+                >
+                  {activePhraseText}
+                </p>
+              )}
             </div>
 
-            <div className="max-w-2xl mx-auto space-y-2">
+            <div className="w-full max-w-2xl mx-auto space-y-2 shrink-0">
               <div className="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#C8A24E] transition-transform duration-200 origin-left"
+                  className="h-full bg-[#C8A24E] transition-transform duration-200 origin-left rtl:origin-right"
                   style={{ transform: `scaleX(${Math.max(0.01, playback.progress)})` }}
                 />
               </div>
               <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-400">
-                <span>{formatMinutesSeconds(playback.currentTime)}</span>
-                <span>
-                  {playback.sourceMode === 'silent-offline'
-                    ? 'Offline Visual Azan Mode (Silent)'
-                    : activeTrackLabel}
-                </span>
-                <span>{formatMinutesSeconds(playback.duration)}</span>
+                <span dir="ltr">{formatDigits(formatMinutesSeconds(playback.currentTime))}</span>
+                <span className="truncate px-3">{activeTrackLabel}</span>
+                <span dir="ltr">{formatDigits(formatMinutesSeconds(playback.duration))}</span>
               </div>
             </div>
 
-            <div className="max-w-3xl mx-auto px-6 py-[clamp(0.75rem,1.7vh,1.1rem)] rounded-xl bg-[#0C1219]/75 border border-slate-800/80 space-y-1">
+            <div className="w-full max-w-3xl mx-auto px-6 py-[clamp(0.7rem,1.5vh,1rem)] rounded-xl bg-[#0C1219]/75 border border-slate-800/80 space-y-1 shrink-0">
               <p className="text-xs font-medium text-[#E2C275]">
-                {sunnahInfo.titleAr} · Sunnah Reminder
+                {sunnahInfo.title} · {t.lockOverlay.sunnahTitle}
               </p>
-              <p className="font-arabic text-[clamp(1.15rem,2.2vh,1.5rem)] text-slate-100 leading-relaxed" dir="rtl">
-                {sunnahInfo.beforeAr} — {sunnahInfo.afterAr}
+              <p
+                className={`text-slate-100 leading-relaxed ${
+                  isRtl ? 'font-arabic text-[clamp(1.05rem,2vh,1.4rem)]' : 'text-sm'
+                }`}
+              >
+                {sunnahInfo.summary}
               </p>
-              <p className="text-xs text-slate-400">{sunnahInfo.summaryEn}</p>
             </div>
           </div>
         )}
 
         {session.phase === 'awaiting-confirmation' && (
-          <div className="mt-[clamp(0.9rem,2.4vh,1.75rem)] w-full max-w-4xl space-y-[clamp(0.75rem,1.8vh,1.2rem)]">
-            <div className="inline-flex items-center gap-2 text-sm font-medium text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Azan completed · Recite Post-Azan Du&apos;a &amp; New Supplication</span>
+          <div
+            className={`w-full ${duaLengthMetrics.containerWidthClass} max-h-full flex flex-col items-center justify-center gap-[clamp(0.55rem,1.4vh,1rem)] transition-[max-width] duration-200`}
+          >
+            <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-emerald-400 shrink-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{t.lockOverlay.confirmedReadyHint}</span>
             </div>
 
-            <div className="px-6 sm:px-8 py-[clamp(1rem,2.2vh,1.5rem)] rounded-2xl bg-[#101822]/90 border border-[#C8A24E]/50 space-y-2">
+            <div
+              className={`w-full min-h-0 overflow-y-auto px-5 sm:px-8 lg:px-10 ${
+                duaLengthMetrics.isVeryLong
+                  ? 'py-[clamp(0.7rem,1.5vh,1.1rem)] space-y-1.5'
+                  : 'py-[clamp(0.85rem,1.9vh,1.35rem)] space-y-2'
+              } rounded-2xl bg-[#101822]/90 border border-[#C8A24E]/50`}
+            >
               <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[#E2C275]">
-                <span className="font-arabic text-base font-bold">دعاء جديد</span>
+                <span>{t.lockOverlay.duaTitle}</span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="font-arabic text-sm text-slate-200">{session.newDua.titleAr}</span>
+                <span className="text-slate-200">{localizedNewDua.title}</span>
+                {isBilingualDefault && localizedNewDua.arabicTitle && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span dir="rtl" className="font-arabic text-sm text-[#E2C275]">
+                      {localizedNewDua.arabicTitle}
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>{session.prayerNameEn}</span>
+                <span>{prayerName}</span>
               </div>
-              <p
-                className="font-arabic text-[clamp(1.6rem,3.3vh,2.5rem)] font-bold text-white leading-[1.75]"
-                dir="rtl"
-              >
-                {session.newDua.arabic}
-              </p>
-              <p className="text-[clamp(0.875rem,1.6vh,1.05rem)] text-slate-300 leading-relaxed">
-                {session.newDua.english}
-              </p>
-              <p className="text-xs text-slate-500">{session.newDua.reference}</p>
+
+              {isBilingualDefault && localizedNewDua.arabicText ? (
+                <>
+                  <p
+                    dir="rtl"
+                    className={`font-arabic font-bold text-white text-center w-full ${
+                      duaLengthMetrics.isVeryLong
+                        ? 'text-[clamp(1.05rem,2.05vh,1.45rem)] leading-[1.6]'
+                        : duaLengthMetrics.isLong
+                          ? 'text-[clamp(1.2rem,2.35vh,1.7rem)] leading-[1.65]'
+                          : 'text-[clamp(1.4rem,2.8vh,2.1rem)] leading-[1.72]'
+                    }`}
+                  >
+                    {localizedNewDua.arabicText}
+                  </p>
+                  <p
+                    className={`text-slate-300 w-full ${
+                      duaLengthMetrics.isVeryLong
+                        ? 'text-[clamp(0.75rem,1.4vh,0.92rem)] leading-snug'
+                        : duaLengthMetrics.isLong
+                          ? 'text-[clamp(0.8rem,1.5vh,0.98rem)] leading-relaxed'
+                          : 'text-xs sm:text-sm leading-relaxed'
+                    }`}
+                  >
+                    {localizedNewDua.text}
+                  </p>
+                </>
+              ) : (
+                <p
+                  dir={dir}
+                  className={`font-bold text-white w-full ${
+                    isRtl
+                      ? `font-arabic ${
+                          duaLengthMetrics.isVeryLong
+                            ? 'text-[clamp(1.15rem,2.25vh,1.6rem)] leading-[1.62]'
+                            : duaLengthMetrics.isLong
+                              ? 'text-[clamp(1.3rem,2.6vh,1.9rem)] leading-[1.68]'
+                              : 'text-[clamp(1.5rem,3vh,2.25rem)] leading-[1.75]'
+                        }`
+                      : duaLengthMetrics.isVeryLong
+                        ? 'text-[clamp(0.86rem,1.65vh,1.12rem)] leading-snug'
+                        : duaLengthMetrics.isLong
+                          ? 'text-[clamp(0.95rem,1.85vh,1.28rem)] leading-relaxed'
+                          : 'text-[clamp(1.05rem,2.1vh,1.5rem)] leading-relaxed'
+                  }`}
+                >
+                  {localizedNewDua.text}
+                </p>
+              )}
+
+              <p className="text-xs text-slate-400">{localizedNewDua.reference}</p>
             </div>
 
-            <div className="px-6 py-[clamp(0.75rem,1.6vh,1.1rem)] rounded-xl bg-[#0C1219]/75 border border-slate-800/80 space-y-1">
-              <p className="text-xs text-slate-400">دعاء بعد الأذان · Post-Azan Du&apos;a</p>
-              <p
-                className="font-arabic text-[clamp(1.1rem,2.1vh,1.5rem)] text-slate-200 leading-[1.7]"
-                dir="rtl"
-              >
-                {POST_AZAN_DUA.arabic}
-              </p>
+            <div className="w-full px-5 sm:px-8 py-[clamp(0.6rem,1.35vh,0.95rem)] rounded-xl bg-[#0C1219]/75 border border-slate-800/80 space-y-1 shrink-0">
+              <p className="text-xs text-slate-400">{t.lockOverlay.postAzanDuaHeader}</p>
+              {isBilingualDefault ? (
+                <>
+                  <p
+                    dir="rtl"
+                    className="font-arabic text-[clamp(0.95rem,1.8vh,1.25rem)] text-[#E2C275]/95 leading-[1.6] text-center"
+                  >
+                    {arDict.azanPhrases.postDuaStandard}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                    {t.azanPhrases.postDuaStandard}
+                  </p>
+                </>
+              ) : (
+                <p
+                  dir={dir}
+                  className={`text-slate-200 ${
+                    isRtl
+                      ? 'font-arabic text-[clamp(1rem,1.9vh,1.35rem)] leading-[1.65]'
+                      : 'text-xs sm:text-sm leading-relaxed'
+                  }`}
+                >
+                  {t.azanPhrases.postDuaStandard}
+                </p>
+              )}
             </div>
           </div>
         )}
-
-        <div className="mt-[clamp(1.1rem,3vh,2.25rem)] w-full max-w-lg space-y-2.5 shrink-0">
-          <button
-            type="button"
-            disabled={!isUnlocked}
-            onClick={onUnlockConfirmed}
-            className={`w-full min-h-[64px] px-8 py-3.5 rounded-xl transition-all duration-200 flex flex-col items-center justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8A24E] ${
-              isUnlocked
-                ? 'bg-[#C8A24E] hover:bg-[#D4B05E] text-[#070B0E] cursor-pointer shadow-lg shadow-[#C8A24E]/15'
-                : 'bg-[#101720]/90 border border-slate-800 text-slate-500 cursor-not-allowed'
-            }`}
-          >
-            <span
-              className={`font-arabic text-2xl sm:text-3xl font-bold leading-snug ${
-                isUnlocked ? 'text-[#070B0E]' : 'text-slate-500'
-              }`}
-              dir="rtl"
-            >
-              {UNLOCK_PHRASE_ARABIC}
-            </span>
-            <span
-              className={`text-xs font-medium ${
-                isUnlocked ? 'text-[#070B0E]/80' : 'text-slate-500'
-              }`}
-            >
-              {isUnlocked ? UNLOCK_PHRASE_ENGLISH : 'Unlocks automatically when the Azan finishes'}
-            </span>
-          </button>
-
-          {!isUnlocked && (
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span>
-                {escapeAttempted
-                  ? 'Screen remains locked until the Azan completes.'
-                  : 'Workstation locked · Button activates immediately after Azan'}
-              </span>
-            </div>
-          )}
-        </div>
       </main>
 
-      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10 pb-[clamp(0.85rem,2vh,1.5rem)] pt-2 flex items-center justify-between text-xs text-slate-500 shrink-0">
+      {/* Fixed Unlock Action Zone — never shifts vertically */}
+      <div className="relative z-10 w-full max-w-lg mx-auto px-6 pt-[clamp(0.6rem,1.6vh,1.15rem)] pb-[clamp(0.4rem,1vh,0.75rem)] space-y-2 shrink-0 text-center">
+        <button
+          type="button"
+          disabled={!isUnlocked}
+          onClick={onUnlockConfirmed}
+          className={`w-full min-h-[64px] px-8 py-3 rounded-xl transition-all duration-200 flex flex-col items-center justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8A24E] ${
+            isUnlocked
+              ? 'bg-[#C8A24E] hover:bg-[#D4B05E] text-[#070B0E] cursor-pointer shadow-lg shadow-[#C8A24E]/15'
+              : 'bg-[#101720]/90 border border-slate-800 text-slate-500 cursor-not-allowed'
+          }`}
+        >
+          <span
+            dir={isRtl || isBilingualDefault ? 'rtl' : dir}
+            className={`font-bold leading-snug ${
+              isRtl || isBilingualDefault
+                ? 'font-arabic text-2xl sm:text-3xl'
+                : 'text-base sm:text-lg'
+            } ${isUnlocked ? 'text-[#070B0E]' : 'text-slate-500'}`}
+          >
+            {t.lockOverlay.unlockButtonLabel}
+          </span>
+          <span
+            className={`text-xs font-medium ${
+              isUnlocked ? 'text-[#070B0E]/80' : 'text-slate-500'
+            }`}
+          >
+            {isUnlocked ? t.lockOverlay.unlockSubtext : t.lockOverlay.waitingUnlockNote}
+          </span>
+        </button>
+
+        <div className="min-h-[18px] flex items-center justify-center gap-2 text-xs text-slate-400">
+          {!isUnlocked && (
+            <>
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>{format(t.lockOverlay.waitingUnlockNote)}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Fixed Bottom Footer */}
+      <footer className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pb-[clamp(0.75rem,1.8vh,1.25rem)] pt-1 flex items-center justify-between text-xs text-slate-500 shrink-0">
         <div className="flex items-center gap-2">
           <img
             src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png"
-            alt="Rafiq"
+            alt={t.brandName}
             className="w-5 h-5 rounded object-contain opacity-90"
           />
-          <span>Rafiq</span>
+          <span>{t.brandName}</span>
         </div>
-        <span className="font-mono tabular-nums">
-          {settings.location.latitude.toFixed(4)}°, {settings.location.longitude.toFixed(4)}°
+        <span className="font-mono tabular-nums" dir="ltr">
+          {formatDigits(settings.location.latitude.toFixed(4))}°, {formatDigits(settings.location.longitude.toFixed(4))}°
         </span>
       </footer>
     </div>

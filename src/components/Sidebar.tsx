@@ -5,13 +5,15 @@ import {
   ChevronDown,
   Clock,
   Compass,
+  Languages,
   Lock,
   Settings,
   Volume2,
   X,
 } from 'lucide-react';
 import { AppSettings, NavSection, NextPrayerInfo } from '../types/prayer';
-import { formatCountdownHMS, formatPrayerClock } from '../utils/prayerEngine';
+import { formatCountdownHMS } from '../utils/prayerEngine';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface SidebarProps {
   activeSection: NavSection;
@@ -29,19 +31,12 @@ interface NavItem {
   icon: typeof Clock;
 }
 
-const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { id: 'schedule', label: "Today's Schedule", icon: Clock },
-  { id: 'calendar', label: 'Hijri Calendar', icon: CalendarDays },
-  { id: 'azkar', label: 'Morning & Night Azkar', icon: BookOpen },
-];
-
-const SETTINGS_CHILD_ITEMS: NavItem[] = [
-  { id: 'lock', label: 'Lock Screen', icon: Lock },
-  { id: 'azan', label: 'Azan Audio', icon: Volume2 },
-  { id: 'location', label: 'Location & Method', icon: Compass },
-];
-
-const SETTINGS_SECTION_IDS = new Set<NavSection>(['lock', 'azan', 'location']);
+const SETTINGS_SECTION_IDS = new Set<NavSection>([
+  'lock',
+  'azan',
+  'location',
+  'language',
+]);
 
 export function Sidebar({
   activeSection,
@@ -52,6 +47,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const { t, isBilingualDefault, formatDigits, getPrayerName, localizeVersion, formatClock } = useI18n();
   const isSettingsActive = SETTINGS_SECTION_IDS.has(activeSection);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(isSettingsActive);
 
@@ -60,6 +56,19 @@ export function Sidebar({
       setSettingsOpen(true);
     }
   }, [isSettingsActive]);
+
+  const primaryNavItems: NavItem[] = [
+    { id: 'schedule', label: t.nav.schedule, icon: Clock },
+    { id: 'calendar', label: t.nav.calendar, icon: CalendarDays },
+    { id: 'azkar', label: t.nav.azkar, icon: BookOpen },
+  ];
+
+  const settingsChildItems: NavItem[] = [
+    { id: 'lock', label: t.nav.lock, icon: Lock },
+    { id: 'azan', label: t.nav.azan, icon: Volume2 },
+    { id: 'location', label: t.nav.location, icon: Compass },
+    { id: 'language', label: t.nav.language, icon: Languages },
+  ];
 
   const handleSelect = (id: NavSection) => {
     onSelectSection(id);
@@ -74,7 +83,7 @@ export function Sidebar({
         key={item.id}
         type="button"
         onClick={() => handleSelect(item.id)}
-        className={`w-full flex items-center gap-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0F4C4C] dark:focus-visible:outline-[#C8A24E] ${
+        className={`w-full flex items-center gap-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap text-start focus-visible:outline-2 focus-visible:outline-[#0F4C4C] dark:focus-visible:outline-[#C8A24E] ${
           nested ? 'px-3 py-2 text-[13px]' : 'px-3 py-2.5'
         } ${
           isActive
@@ -94,32 +103,38 @@ export function Sidebar({
     );
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-white dark:bg-[#10161D] border-r border-slate-200 dark:border-slate-800/90">
+  const nextPrayerLocalized = getPrayerName(nextPrayer.prayer.id);
+  const nextPrayerClock = formatClock(
+    nextPrayer.prayer.time,
+    settings.timeFormat,
+    settings.location.timezone
+  );
 
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-white dark:bg-[#10161D] border-e border-slate-200 dark:border-slate-800/90">
       <div className="flex items-center justify-between h-20 px-5 border-b border-slate-200 dark:border-slate-800/90 shrink-0">
         <div className="flex items-center gap-3.5 min-w-0">
           <img
             src="/assets/aistudio/Rafiq_Icon_b1df2eb7.png"
-            alt="Rafiq"
+            alt={t.brandName}
             className="w-12 h-12 rounded-xl object-contain shrink-0"
           />
           <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap">
-            Rafiq
+            {t.brandName}
           </span>
         </div>
         <button
           type="button"
           onClick={onCloseMobile}
-          aria-label="Close navigation menu"
-          className="lg:hidden p-2 -mr-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-md focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
+          aria-label={t.nav.closeMenu}
+          className="lg:hidden p-2 -me-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-md focus-visible:outline-2 focus-visible:outline-[#0F4C4C]"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
-        {PRIMARY_NAV_ITEMS.map((item) => renderNavButton(item))}
+      <nav aria-label={t.brandName} className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+        {primaryNavItems.map((item) => renderNavButton(item))}
 
         <div className="pt-0.5">
           <button
@@ -141,7 +156,7 @@ export function Sidebar({
                     : 'text-slate-400 dark:text-slate-500'
                 }`}
               />
-              <span className="truncate">Settings</span>
+              <span className="truncate">{t.nav.settings}</span>
             </span>
             <ChevronDown
               className={`w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-150 ${
@@ -153,44 +168,51 @@ export function Sidebar({
           {settingsOpen && (
             <div
               id="sidebar-settings-submenu"
-              className="mt-1 ml-4 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5"
+              className="mt-1 ms-4 ps-2.5 border-s border-slate-200 dark:border-slate-800 space-y-0.5"
             >
-              {SETTINGS_CHILD_ITEMS.map((item) => renderNavButton(item, true))}
+              {settingsChildItems.map((item) => renderNavButton(item, true))}
             </div>
           )}
         </div>
       </nav>
 
-      <div className="px-5 py-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-        Current Version:{' '}
-        <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-          {appVersion}
+      <div className="px-5 py-2 text-[11px] font-medium text-slate-400 dark:text-slate-500 flex items-center justify-between gap-2">
+        <span>{t.nav.currentVersion}</span>
+        <span dir="ltr" className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+          {localizeVersion(appVersion)}
         </span>
       </div>
 
       <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800/90 space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Next Prayer
-          </span>
-          <span className="font-arabic text-base text-slate-900 dark:text-slate-100">
-            {nextPrayer.prayer.nameAr}
+            {t.nav.nextPrayer}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {nextPrayer.prayer.nameEn}
-          </span>
-          <span className="font-mono text-sm font-medium tabular-nums text-slate-900 dark:text-slate-100">
-            {formatPrayerClock(nextPrayer.prayer.time, settings.timeFormat, settings.location.timezone)}
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {nextPrayerLocalized}
+            </span>
+            {isBilingualDefault && (
+              <span
+                dir="rtl"
+                className="font-arabic text-base font-bold text-[#0F4C4C] dark:text-[#E2C275] shrink-0"
+              >
+                {nextPrayer.prayer.nameAr}
+              </span>
+            )}
+          </div>
+          <span dir="ltr" className="font-mono text-sm font-medium tabular-nums text-slate-900 dark:text-slate-100">
+            {nextPrayerClock}
           </span>
         </div>
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800/70 flex items-baseline justify-between gap-2 text-xs">
           <span className="text-slate-500 dark:text-slate-400">
-            Lock in
+            {t.nav.lockIn}
           </span>
-          <span className="font-mono tabular-nums text-[#0F4C4C] dark:text-[#C8A24E] font-medium">
-            {formatCountdownHMS(nextPrayer.msUntilLock)}
+          <span dir="ltr" className="font-mono tabular-nums text-[#0F4C4C] dark:text-[#C8A24E] font-medium">
+            {formatDigits(formatCountdownHMS(nextPrayer.msUntilLock))}
           </span>
         </div>
       </div>
@@ -199,7 +221,6 @@ export function Sidebar({
 
   return (
     <>
-
       <aside className="hidden lg:block w-[248px] shrink-0 h-screen sticky top-0">
         {sidebarContent}
       </aside>

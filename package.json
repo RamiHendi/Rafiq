@@ -1,73 +1,29 @@
 {
   "name": "rafiq",
-  "version": "2.2.1",
+  "version": "4.0.0",
   "license": "GPL-3.0-or-later",
   "author": "Rafiq",
-  "description": "Rafiq",
-  "rafiqGithubRepo": "",
-  "main": "electron/main.js",
+  "description": "Rafiq — Native Rust Windows Prayer Companion",
+  "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.mjs",
     "build:web": "vite build --config vite.config.mjs",
-    "start": "npm run build:web && electron .",
-    "start:fast": "electron .",
-    "build:win": "electron-builder --win nsis"
+    "start": "tauri dev",
+    "build:win": "tauri build --bundles nsis"
   },
   "dependencies": {},
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2.2.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.1.1",
     "adhan": "^4.4.6",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.8.3",
     "vite": "^8.3.0"
-  },
-  "build": {
-    "appId": "com.rafiq.prayerlock.windows",
-    "productName": "Rafiq",
-    "asar": true,
-    "compression": "maximum",
-    "electronLanguages": [
-      "en-US",
-      "ar"
-    ],
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "electron/**/*",
-      "dist/**/*",
-      "assets/**/*",
-      "package.json",
-      "!dist/**/*.map",
-      "!**/node_modules/**/*"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "assets/icon.png",
-      "requestedExecutionLevel": "asInvoker"
-    },
-    "nsis": {
-      "artifactName": "Rafiq-Setup-${version}.exe",
-      "shortcutName": "Rafiq",
-      "uninstallDisplayName": "Rafiq",
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "deleteAppDataOnUninstall": false,
-      "include": "build/installer.nsh",
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "runAfterFinish": true
-    }
   }
 }

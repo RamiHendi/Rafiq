@@ -5,16 +5,32 @@ import {
   PrayerCheckInPayload,
   PrayerCheckInResponse,
 } from './prayer';
+import { AppLanguage } from '../i18n/types';
 
 export interface DesktopGadgetPayload {
   nameAr: string;
   nameEn: string;
+  prayerName?: string;
   prayerClock: string;
   lockClock: string;
   countdown: string;
   lockEnabled: boolean;
   isRamadanActive: boolean;
   city: string;
+  language?: AppLanguage;
+  dir?: 'ltr' | 'rtl';
+  nextPrayerLabel?: string;
+  lockLabel?: string;
+  openLabel?: string;
+}
+
+export interface DesktopTrayLabels {
+  openApp: string;
+  topCenterGadget: string;
+  runAtStartup: string;
+  quitApp: string;
+  secondaryMonitorTitle: string;
+  secondaryMonitorSubtitle: string;
 }
 
 export interface DesktopSettingsSync {
@@ -23,6 +39,9 @@ export interface DesktopSettingsSync {
   coverAllMonitorsWindows: boolean;
   startMinimizedToTray: boolean;
   pauseMediaBeforeLockAndAzan: boolean;
+  language?: AppLanguage;
+  dir?: 'ltr' | 'rtl';
+  trayLabels?: DesktopTrayLabels;
 }
 
 export interface WindowsLocationResult {
@@ -55,11 +74,13 @@ export interface UpdateCheckResult {
 }
 
 export interface RafiqDesktopBridge {
-  isElectron: true;
+  isDesktop: true;
+  runtime: 'tauri-rust';
   getInitialSettings: () => Promise<Partial<AppSettings> | null>;
-  getAppInfo?: () => Promise<{ version: string; githubRepo: string }>;
+  getAppInfo?: () => Promise<{ version: string; githubRepo: string; isPortable?: boolean }>;
   checkForUpdates?: (repoOverride?: string) => Promise<UpdateCheckResult>;
   openExternalUrl?: (url: string) => Promise<boolean>;
+  restartApp?: (language?: AppLanguage, trayLabels?: DesktopTrayLabels) => Promise<boolean>;
   detectWindowsLocation: (options?: {
     allowNetworkFallback?: boolean;
   }) => Promise<WindowsLocationResult>;
@@ -69,6 +90,7 @@ export interface RafiqDesktopBridge {
   hideFloatingAlert: () => void;
   showPrayerCheckIn?: (payload: PrayerCheckInPayload) => void;
   hidePrayerCheckIn?: () => void;
+  respondPrayerCheckIn?: (response: PrayerCheckInResponse) => void;
   onPrayerCheckInResponse?: (cb: (res: PrayerCheckInResponse) => void) => () => void;
   engageLock: () => void;
   releaseLock: () => void;

@@ -42,23 +42,23 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          node -e "
-            const fs = require('fs');
-            const cleanVer = (process.env.RELEASE_TAG || '4.0.0').replace(/^v/i, '').trim();
-            if (/^\d+\.\d+\.\d+/.test(cleanVer)) {
-              const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-              pkg.version = cleanVer;
-              fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          node --input-type=commonjs << 'EOF'
+          const fs = require('fs');
+          const cleanVer = (process.env.RELEASE_TAG || '4.0.0').replace(/^v/i, '').trim();
+          if (/^\d+\.\d+\.\d+/.test(cleanVer)) {
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.version = cleanVer;
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
 
-              const tauriConf = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
-              tauriConf.version = cleanVer;
-              fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(tauriConf, null, 2) + '\n');
+            const tauriConf = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+            tauriConf.version = cleanVer;
+            fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(tauriConf, null, 2) + '\n');
 
-              const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8')
-                .replace(/^version\s*=\s*"[^"]+"/m, 'version = "' + cleanVer + '"');
-              fs.writeFileSync('src-tauri/Cargo.toml', cargo);
-            }
-          "
+            const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8')
+              .replace(/^version\s*=\s*"[^"]+"/m, 'version = "' + cleanVer + '"');
+            fs.writeFileSync('src-tauri/Cargo.toml', cargo);
+          }
+          EOF
 
       - name: Build native Rust Windows binary & NSIS Setup Installer
         run: npx tauri build --bundles nsis
@@ -100,31 +100,31 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          node -e "
-            const fs = require('fs');
-            const ver = (process.env.RELEASE_TAG || '').replace(/^v/i, '');
-            const lines = fs.existsSync('CHANGELOG.md') ? fs.readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/) : [];
-            const sections = [];
-            for (let idx = 0; idx < lines.length; idx++) {
-              if (lines[idx].startsWith('## [' + ver + ']')) {
-                const end = lines.findIndex((l, i) => i > idx && (l.startsWith('## [') || l.trim() === '---' || l.trim() === '</div>'));
-                const chunk = lines.slice(idx + 1, end === -1 ? undefined : end).join('\n').trim();
-                if (chunk) sections.push(chunk);
-              }
+          node --input-type=commonjs << 'EOF'
+          const fs = require('fs');
+          const ver = (process.env.RELEASE_TAG || '').replace(/^v/i, '');
+          const lines = fs.existsSync('CHANGELOG.md') ? fs.readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/) : [];
+          const sections = [];
+          for (let idx = 0; idx < lines.length; idx++) {
+            if (lines[idx].startsWith('## [' + ver + ']')) {
+              const end = lines.findIndex((l, i) => i > idx && (l.startsWith('## [') || l.trim() === '---' || l.trim() === '</div>'));
+              const chunk = lines.slice(idx + 1, end === -1 ? undefined : end).join('\n').trim();
+              if (chunk) sections.push(chunk);
             }
-            let body = '';
-            if (sections.length >= 2) {
-              body = sections[0] + '\n\n---\n\n<div dir=\"rtl\" align=\"right\">\n\n' + sections[1] + '\n\n</div>';
-            } else if (sections.length === 1) {
-              body = sections[0];
-            }
-            if (body) {
-              fs.writeFileSync('release-notes.md', body + '\n');
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=release-notes.md\n');
-            } else {
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=\n');
-            }
-          "
+          }
+          let body = '';
+          if (sections.length >= 2) {
+            body = sections[0] + '\n\n---\n\n<div dir="rtl" align="right">\n\n' + sections[1] + '\n\n</div>';
+          } else if (sections.length === 1) {
+            body = sections[0];
+          }
+          if (body) {
+            fs.writeFileSync('release-notes.md', body + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=release-notes.md\n');
+          } else {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'body_path=\n');
+          }
+          EOF
 
       - name: Publish GitHub Release (NSIS Installer + Portable EXE)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

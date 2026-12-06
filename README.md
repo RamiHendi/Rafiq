@@ -1,3 +1,5 @@
+<img width="1376" height="768" alt="bba17448-dc04-4347-92e4-37969b741461" src="https://github.com/user-attachments/assets/4413bfd5-7087-481f-b976-38c8e8f9c07c" />
+
 # Rafiq
 
 Rafiq is an open-source **native Rust (Tauri v2 + Windows WebView2)** Windows prayer companion featuring accurate local prayer times, `Hijri Calendar`, `Morning & Night Azkar`, 48 phrase-synced `Azan Audio` recordings, top-center fullscreen pre-prayer reminders, and a distraction-free `Lock Screen` — with **zero Electron** and **zero PowerShell scripts**.
@@ -7,15 +9,6 @@ Pre-configured for:
 - **Calculation Method**: Egyptian (Shafi Asr)
 - **Pre-Prayer Lock Lead Time**: 10 minutes before each prayer
 - **Unlock Confirmation**: `الحمد لله على نعمة الصلاة`
-
-## Quick Start on Windows
-
-1. Install **Rust (stable)** from https://rustup.rs and **Node.js 20+** from https://nodejs.org (plus Microsoft C++ Build Tools if building locally).
-2. Extract this folder anywhere on your PC.
-3. **To run Rafiq immediately**: Double-click **`run-rafiq.bat`** (or run `npm install && npm start`).
-4. **To build both Windows outputs**: Double-click **`build-windows.bat`** (or run `npm run build:win`) to produce:
-   - **NSIS Setup Installer**: `release/Rafiq-Setup-<version>.exe`
-   - **Standalone Portable EXE**: `release/Rafiq-Portable-<version>.exe` (auto-stores settings in `RafiqData/` next to the EXE)
 
 ## Native Rust Architecture, Performance, Security & Privacy
 - **100% Electron-Free & Ultra-Compact**: Built with Rust + Tauri v2 + Windows WebView2 with LTO & symbol stripping (~6–12 MB binary instead of ~120+ MB Chromium bundles).
@@ -40,15 +33,6 @@ Rafiq's source code and project files are licensed under the **GNU General Publi
 - **Calculation Method**: `Egyptian` (`Shafi` Asr)
 - **Pre-Prayer Lock Lead Time**: 10 دقيقة قبل كل صلاة
 - **Unlock Confirmation**: `الحمد لله على نعمة الصلاة`
-
-## التشغيل السريع على Windows (Quick Start on Windows)
-
-1. ثبّت **Rust (stable)** من https://rustup.rs و**Node.js 20+** من https://nodejs.org (مع أدوات Microsoft C++ Build Tools عند البناء محلياً).
-2. فك ضغط هذا المجلد في أي مكان على جهازك.
-3. **لتشغيل Rafiq مباشرة**: اضغط مرتين على **`run-rafiq.bat`** (أو نفّذ `npm install && npm start`).
-4. **لبناء نسختَي Windows تلقائياً**: اضغط مرتين على **`build-windows.bat`** (أو نفّذ `npm run build:win`) لإنتاج:
-   - **مثبّت NSIS Setup**: `release/Rafiq-Setup-<version>.exe`
-   - **النسخة المحمولة Portable EXE**: `release/Rafiq-Portable-<version>.exe` (تحفظ الإعدادات تلقائياً داخل مجلد `RafiqData/` بجانب الملف التنفيذي)
 
 ## معمارية Rust الأصلية والأداء والأمان والخصوصية (Native Rust Architecture, Performance, Security & Privacy)
 

@@ -37,7 +37,7 @@ mod win_impl {
     };
     use windows::Win32::System::Performance::{
         PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
-        PdhOpenQueryW, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
+        PdhOpenQueryW, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE,
     };
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -126,21 +126,23 @@ mod win_impl {
 
     fn sample_gpu_3d_load_pct() -> f64 {
         unsafe {
-            let mut query: PDH_HQUERY = Default::default();
-            if PdhOpenQueryW(PCWSTR::null(), 0, &mut query) != 0 {
+            let mut query = std::mem::MaybeUninit::zeroed();
+            if PdhOpenQueryW(PCWSTR::null(), 0, query.as_mut_ptr()) != 0 {
                 return 0.0;
             }
-            let mut counter: PDH_HCOUNTER = Default::default();
+            let query = query.assume_init();
+            let mut counter = std::mem::MaybeUninit::zeroed();
             let add_status = PdhAddEnglishCounterW(
                 query,
                 w!("\\GPU Engine(*engtype_3D)\\Utilization Percentage"),
                 0,
-                &mut counter,
+                counter.as_mut_ptr(),
             );
             if add_status != 0 {
                 let _ = PdhCloseQuery(query);
                 return 0.0;
             }
+            let counter = counter.assume_init();
 
             if PdhCollectQueryData(query) != 0 {
                 let _ = PdhCloseQuery(query);

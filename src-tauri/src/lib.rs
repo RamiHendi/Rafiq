@@ -16,7 +16,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
-const DEFAULT_GITHUB_REPO: &str = option_env!("RAFIQ_GITHUB_REPO").unwrap_or("");
+const DEFAULT_GITHUB_REPO: &str = match option_env!("RAFIQ_GITHUB_REPO") {
+    Some(val) => val,
+    None => "",
+};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,7 +98,7 @@ fn rafiq_restart_app(
     }
     state.is_quitting.store(true, Ordering::SeqCst);
     audio_mixer::restore_external_apps(&state);
-    app.restart();
+    app.restart()
 }
 
 #[tauri::command]

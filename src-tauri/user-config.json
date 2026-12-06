@@ -5,7 +5,7 @@
     "latitude": 30.1295,
     "longitude": 31.3103,
     "timezone": "Africa/Cairo",
-    "source": "gps"
+    "source": "manual"
   },
   "method": "Egyptian",
   "madhab": "Shafi",

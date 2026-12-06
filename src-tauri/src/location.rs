@@ -164,7 +164,7 @@ pub async fn detect_windows_location(allow_network_fallback: bool) -> WindowsLoc
 
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(6))
-        .user_agent("Rafiq/3.0")
+        .user_agent("Rafiq/4.0")
         .build()
     {
         Ok(c) => c,

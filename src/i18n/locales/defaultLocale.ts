@@ -1,11 +1,6 @@
 import { TranslationDict } from '../types';
 import { en } from './en';
 
-/**
- * Original Rafiq English/Arabic bilingual UI dictionary ("Default" mode).
- * Preserves the classic English interface paired with authentic Arabic Islamic texts,
- * prayer names, unlock confirmation phrase, and post-prayer check-in dialog.
- */
 export const defaultLocale: TranslationDict = {
   ...en,
   languageControl: {

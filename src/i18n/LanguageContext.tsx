@@ -154,13 +154,37 @@ export function localizeCityForLanguage(city: string, lang: AppLanguage): string
   return 'الموقع الحالي';
 }
 
+const intlFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getCachedDateTimeFormatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+  fallbackLocale?: string
+): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let fmt = intlFormatterCache.get(key);
+  if (fmt) return fmt;
+  try {
+    fmt = new Intl.DateTimeFormat(locale, options);
+  } catch {
+    const safeOpts = { ...options };
+    delete safeOpts.timeZone;
+    fmt = new Intl.DateTimeFormat(fallbackLocale ?? locale, safeOpts);
+  }
+  if (intlFormatterCache.size > 96) {
+    intlFormatterCache.clear();
+  }
+  intlFormatterCache.set(key, fmt);
+  return fmt;
+}
+
 export function localizeTimezoneForLanguage(
   timezone: string,
   lang: AppLanguage
 ): string {
   if (lang !== 'ar') return timezone;
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
+    const parts = getCachedDateTimeFormatter('en-US', {
       timeZone: timezone,
       timeZoneName: 'shortOffset',
     }).formatToParts(new Date());
@@ -308,13 +332,12 @@ export const LanguageProvider: React.FC<{
         year: 'numeric',
       }
     ): string => {
-      try {
-        const formatted = new Intl.DateTimeFormat(intlLocale, options).format(date);
-        return formatDigits(formatted);
-      } catch {
-        const fallback = new Intl.DateTimeFormat(option.bcp47, options).format(date);
-        return formatDigits(fallback);
-      }
+      const formatted = getCachedDateTimeFormatter(
+        intlLocale,
+        options,
+        option.bcp47
+      ).format(date);
+      return formatDigits(formatted);
     };
 
     const formatClock = (
@@ -328,16 +351,7 @@ export const LanguageProvider: React.FC<{
         hour12: timeFormat === '12h',
         ...(timezone ? { timeZone: timezone } : {}),
       };
-      let raw: string;
-      try {
-        raw = new Intl.DateTimeFormat(intlLocale, formatOpts).format(date);
-      } catch {
-        raw = new Intl.DateTimeFormat(intlLocale, {
-          hour: timeFormat === '24h' ? '2-digit' : 'numeric',
-          minute: '2-digit',
-          hour12: timeFormat === '12h',
-        }).format(date);
-      }
+      const raw = getCachedDateTimeFormatter(intlLocale, formatOpts, option.bcp47).format(date);
       if (lang === 'ar') {
         return toArabicNumerals(
           raw.replace(/\bAM\b/gi, 'ص').replace(/\bPM\b/gi, 'م')

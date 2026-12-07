@@ -1,4 +1,3 @@
-//! Native Windows Location Services (WinRT Geolocator) with optional HTTPS IP fallback.
 
 use serde::{Deserialize, Serialize};
 

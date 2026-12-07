@@ -1,4 +1,3 @@
-//! Native Win32 Foreground Window + PDH 3D GPU Load Activity Sensor (zero PowerShell).
 
 use serde::Serialize;
 use std::time::{SystemTime, UNIX_EPOCH};

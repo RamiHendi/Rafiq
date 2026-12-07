@@ -81,7 +81,6 @@ function subscribeTauriEvent<T>(
       }
     })
     .catch(() => {
-      // Ignore listener setup errors if window closes early
     });
 
   return () => {
@@ -93,11 +92,6 @@ function subscribeTauriEvent<T>(
   };
 }
 
-/**
- * Initializes `window.rafiqDesktop` backed by Tauri v2 native Rust IPC
- * whenever Rafiq runs inside the compiled Rust Windows application.
- * In browser preview mode, this is a clean no-op.
- */
 export function initTauriDesktopBridge(): void {
   if (typeof window === 'undefined') return;
   if (window.rafiqDesktop?.isDesktop) return;
@@ -174,6 +168,22 @@ export function initTauriDesktopBridge(): void {
       void invoke('rafiq_hide_prayer_checkin').catch(() => undefined);
     },
 
+    schedulePrayerCheckInReminder: (
+      fireAtMs: number | null,
+      payload: PrayerCheckInPayload | null
+    ) => {
+      void invoke('rafiq_schedule_prayer_checkin', {
+        fireAtMs,
+        payload,
+      }).catch(() => undefined);
+    },
+
+    scheduleNextLockDeadline: (lockAtMs: number | null) => {
+      void invoke('rafiq_schedule_next_lock', {
+        lockAtMs,
+      }).catch(() => undefined);
+    },
+
     respondPrayerCheckIn: (response: PrayerCheckInResponse) => {
       void invoke('rafiq_respond_prayer_checkin', { response }).catch(() => undefined);
     },
@@ -204,6 +214,12 @@ export function initTauriDesktopBridge(): void {
 
     onPrayerCheckInResponse: (cb) =>
       subscribeTauriEvent<PrayerCheckInResponse>('rafiq:prayer-checkin-response', cb),
+
+    onCheckInTimerDue: (cb) =>
+      subscribeTauriEvent<unknown>('rafiq:checkin-timer-due', () => cb()),
+
+    onLockTimerDue: (cb) =>
+      subscribeTauriEvent<unknown>('rafiq:lock-timer-due', () => cb()),
 
     onWindowVisibilityChanged: (cb) =>
       subscribeTauriEvent<boolean>('rafiq:window-visibility', (visible) =>

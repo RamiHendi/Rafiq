@@ -1,6 +1,4 @@
 !macro NSIS_HOOK_PREINSTALL
-  ; Gracefully stop any running Rafiq tray instance before replacing files
-  ; User settings and prayer history in AppData are preserved automatically.
   nsExec::Exec 'taskkill /F /IM "Rafiq.exe" /T'
   Pop $0
   nsExec::Exec 'taskkill /F /IM "rafiq.exe" /T'

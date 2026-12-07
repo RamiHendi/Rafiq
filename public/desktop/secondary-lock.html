@@ -65,15 +65,15 @@
     </div>
 
     <script>
-      (function () {
+      (async function () {
         const invoke = (cmd, args) =>
           window.__TAURI__?.core?.invoke
             ? window.__TAURI__.core.invoke(cmd, args)
-            : Promise.resolve();
+            : Promise.resolve(null);
         const listen = (ev, cb) =>
           window.__TAURI__?.event?.listen
             ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
-            : Promise.resolve();
+            : Promise.resolve(() => {});
 
         window.addEventListener(
           'keydown',
@@ -86,7 +86,7 @@
           true
         );
 
-        void listen('rafiq:secondary-lock-data', (data) => {
+        function applySecondaryData(data) {
           if (!data) return;
           const isRtl = data.dir === 'rtl';
           document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
@@ -94,9 +94,14 @@
           document.body.classList.toggle('lang-ar', data.language === 'ar');
           if (data.title) document.getElementById('s-title').textContent = data.title;
           if (data.subtitle) document.getElementById('s-subtitle').textContent = data.subtitle;
-        });
+        }
 
-        void invoke('rafiq_overlay_ready', { kind: 'secondary-lock' });
+        await listen('rafiq:secondary-lock-data', applySecondaryData);
+
+        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'secondary-lock' }).catch(() => null);
+        if (snapshot && typeof snapshot === 'object') {
+          applySecondaryData(snapshot);
+        }
       })();
     </script>
   </body>

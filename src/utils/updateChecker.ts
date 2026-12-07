@@ -7,7 +7,7 @@ export interface GitHubUpdateInfo {
 }
 
 const RAW_ENV_VERSION = String(import.meta.env?.VITE_APP_VERSION || '').trim();
-export const APP_VERSION = RAW_ENV_VERSION.replace(/^v/i, '') || '4.0.0';
+export const APP_VERSION = RAW_ENV_VERSION.replace(/^v/i, '') || '4.1.0';
 export const DEFAULT_GITHUB_REPO = String(import.meta.env?.VITE_GITHUB_REPO || '').trim();
 
 const GITHUB_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;

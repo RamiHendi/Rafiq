@@ -208,7 +208,6 @@ export function FullscreenLockOverlay({
         className="fixed inset-0 bg-gradient-to-b from-[#070B0E]/85 via-[#070B0E]/75 to-[#070B0E]/95 pointer-events-none"
       />
 
-      {/* Fixed Top Meta Header */}
       <header className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pt-[clamp(0.85rem,2.1vh,1.5rem)] pb-2 flex items-center justify-center shrink-0">
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-300 tracking-wide text-center">
           <span className="font-medium text-white">{localizeCity(settings.location.city)}</span>
@@ -229,7 +228,6 @@ export function FullscreenLockOverlay({
         </div>
       </header>
 
-      {/* Fixed Prayer Title Band — pinned in place regardless of phase or Dua length */}
       <div className="relative z-10 w-full max-w-5xl mx-auto px-6 sm:px-10 pt-[clamp(0.4rem,1.4vh,1rem)] pb-[clamp(0.4rem,1.2vh,0.85rem)] text-center shrink-0 space-y-1">
         <p className="text-xs sm:text-sm font-medium text-slate-400 tracking-wide text-center">
           {session.phase === 'pre-prayer' && (
@@ -273,7 +271,6 @@ export function FullscreenLockOverlay({
         )}
       </div>
 
-      {/* Dedicated Flexible Middle Stage — expands horizontally so static elements never shift */}
       <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-10 py-1 text-center overflow-hidden">
         {session.phase === 'pre-prayer' && (
           <div className="w-full max-w-3xl max-h-full flex flex-col items-center justify-center gap-[clamp(0.75rem,2vh,1.35rem)]">
@@ -566,7 +563,6 @@ export function FullscreenLockOverlay({
         )}
       </main>
 
-      {/* Fixed Unlock Action Zone — never shifts vertically */}
       <div className="relative z-10 w-full max-w-lg mx-auto px-6 pt-[clamp(0.6rem,1.6vh,1.15rem)] pb-[clamp(0.4rem,1vh,0.75rem)] space-y-2 shrink-0 text-center">
         <button
           type="button"
@@ -607,7 +603,6 @@ export function FullscreenLockOverlay({
         </div>
       </div>
 
-      {/* Fixed Bottom Footer */}
       <footer className="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-10 pb-[clamp(0.75rem,1.8vh,1.25rem)] pt-1 flex items-center justify-between text-xs text-slate-500 shrink-0">
         <div className="flex items-center gap-2">
           <img

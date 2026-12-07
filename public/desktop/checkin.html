@@ -217,15 +217,15 @@
     </div>
 
     <script>
-      (function () {
+      (async function () {
         const invoke = (cmd, args) =>
           window.__TAURI__?.core?.invoke
             ? window.__TAURI__.core.invoke(cmd, args)
-            : Promise.resolve();
+            : Promise.resolve(null);
         const listen = (ev, cb) =>
           window.__TAURI__?.event?.listen
             ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
-            : Promise.resolve();
+            : Promise.resolve(() => {});
 
         let activePayload = null;
 
@@ -246,7 +246,7 @@
           return isAr ? s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]) : s;
         }
 
-        void listen('rafiq:prayer-checkin-data', (data) => {
+        function applyCheckInData(data) {
           if (!data) {
             document.body.classList.remove('visible');
             activePayload = null;
@@ -274,7 +274,7 @@
           requestAnimationFrame(() => {
             document.body.classList.add('visible');
           });
-        });
+        }
 
         function sendAnswer(answer) {
           if (!activePayload) return;
@@ -293,7 +293,12 @@
         document.getElementById('btn-yes').addEventListener('click', () => sendAnswer('prayed'));
         document.getElementById('btn-no').addEventListener('click', () => sendAnswer('not-yet'));
 
-        void invoke('rafiq_overlay_ready', { kind: 'checkin' });
+        await listen('rafiq:prayer-checkin-data', applyCheckInData);
+
+        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'checkin' }).catch(() => null);
+        if (snapshot && typeof snapshot === 'object' && snapshot.data) {
+          applyCheckInData(snapshot.data);
+        }
       })();
     </script>
   </body>

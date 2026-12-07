@@ -91,13 +91,25 @@ function getAdhanParams(settings: AppSettings) {
   return params;
 }
 
-export function formatHijriDate(date: Date, locale: 'en' | 'ar'): string {
-  try {
-    const formatter = new Intl.DateTimeFormat(
+const hijriFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const clockFormatterCache = new Map<string, Intl.DateTimeFormat>();
+let gregorianEnFormatter: Intl.DateTimeFormat | null = null;
+
+function getHijriFormatter(locale: 'en' | 'ar'): Intl.DateTimeFormat {
+  let fmt = hijriFormatterCache.get(locale);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(
       locale === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura',
       { day: 'numeric', month: 'long', year: 'numeric' }
     );
-    return formatter.format(date);
+    hijriFormatterCache.set(locale, fmt);
+  }
+  return fmt;
+}
+
+export function formatHijriDate(date: Date, locale: 'en' | 'ar'): string {
+  try {
+    return getHijriFormatter(locale).format(date);
   } catch {
     return locale === 'ar' ? 'التقويم الهجري' : 'Islamic Calendar';
   }
@@ -168,12 +180,15 @@ export function computeDailySchedule(date: Date, settings: AppSettings): DailyPr
     },
   ];
 
-  const gregorianEn = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  if (!gregorianEnFormatter) {
+    gregorianEnFormatter = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+  const gregorianEn = gregorianEnFormatter.format(date);
 
   return {
     date,
@@ -190,7 +205,8 @@ export function computeDailySchedule(date: Date, settings: AppSettings): DailyPr
 export function computeNextPrayerInfo(
   now: Date,
   todaySchedule: DailyPrayerSchedule,
-  settings: AppSettings
+  settings: AppSettings,
+  precomputedTomorrowSchedule?: DailyPrayerSchedule
 ): NextPrayerInfo {
   const obligatoryToday = todaySchedule.prayers.filter((p) => p.isObligatory);
   const nowMs = now.getTime();
@@ -212,9 +228,12 @@ export function computeNextPrayerInfo(
     }
   }
 
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowSchedule = computeDailySchedule(tomorrow, settings);
+  let tomorrowSchedule = precomputedTomorrowSchedule;
+  if (!tomorrowSchedule) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrowSchedule = computeDailySchedule(tomorrow, settings);
+  }
   const tomorrowFajr = tomorrowSchedule.prayers[0];
   const lockStartsAt =
     tomorrowFajr.lockTime ?? new Date(tomorrowFajr.time.getTime() - settings.lock.leadMinutes * 60 * 1000);
@@ -236,7 +255,8 @@ export function computeNextLockStartMs(
   now: Date,
   todaySchedule: DailyPrayerSchedule,
   settings: AppSettings,
-  excludePrayerKey?: string
+  excludePrayerKey?: string,
+  precomputedTomorrowSchedule?: DailyPrayerSchedule
 ): number {
   const nowMs = now.getTime();
   const leadMs = Math.max(1, settings.lock.leadMinutes) * 60 * 1000;
@@ -268,10 +288,16 @@ export function computeNextLockStartMs(
   const todayEnabled = findNextInSchedule(todaySchedule, todayKey, true);
   if (todayEnabled !== null) return todayEnabled;
 
-  const tomorrow = new Date(todaySchedule.date);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowSchedule = computeDailySchedule(tomorrow, settings);
-  const tomorrowKey = getLocalDateKey(tomorrow);
+  let tomorrowSchedule = precomputedTomorrowSchedule;
+  let tomorrowKey: string;
+  if (tomorrowSchedule) {
+    tomorrowKey = getLocalDateKey(tomorrowSchedule.date);
+  } else {
+    const tomorrow = new Date(todaySchedule.date);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrowSchedule = computeDailySchedule(tomorrow, settings);
+    tomorrowKey = getLocalDateKey(tomorrow);
+  }
 
   const tomorrowEnabled = findNextInSchedule(tomorrowSchedule, tomorrowKey, true);
   if (tomorrowEnabled !== null) return tomorrowEnabled;
@@ -297,20 +323,26 @@ export function shouldScheduleCheckInReminder(
 }
 
 export function formatPrayerClock(date: Date, timeFormat: '12h' | '24h', timezone?: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: timeFormat === '12h',
-      timeZone: timezone || undefined,
-    }).format(date);
-  } catch {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: timeFormat === '12h',
-    }).format(date);
+  const cacheKey = `${timeFormat}|${timezone || ''}`;
+  let fmt = clockFormatterCache.get(cacheKey);
+  if (!fmt) {
+    try {
+      fmt = new Intl.DateTimeFormat('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: timeFormat === '12h',
+        timeZone: timezone || undefined,
+      });
+    } catch {
+      fmt = new Intl.DateTimeFormat('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: timeFormat === '12h',
+      });
+    }
+    clockFormatterCache.set(cacheKey, fmt);
   }
+  return fmt.format(date);
 }
 
 export function formatCountdownHMS(ms: number): string {

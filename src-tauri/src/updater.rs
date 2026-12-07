@@ -1,4 +1,3 @@
-//! Native Rust GitHub Releases update checker (reqwest + rustls) & strict HTTPS opener.
 
 use serde::{Deserialize, Serialize};
 

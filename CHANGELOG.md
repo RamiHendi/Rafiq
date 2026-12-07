@@ -5,6 +5,18 @@ All notable changes to **Rafiq** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - 2026-12-07
+
+### Fixed
+- **Top-Center Hover-Edge Gadget Persistence & Always-On-Top Z-Order**: Applied native Win32 extended styles (`WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST`), exact physical DPI positioning, close-request protection, and a self-healing topmost watchdog so the gadget never disappears on `Win+D` or display changes and always renders above every other running application when opened or alerting.
+- **15-Minute Post-Prayer Check-In Reminder Reliability**: Added a native Rust OS deadline scheduler immune to WebView2 tray background throttling, eliminated the overlay initialization race condition that could leave the check-in card invisible (`opacity: 0`), and fixed a premature suppression bug that cancelled already-due reminders whenever the next prayer lock was under 15 minutes away.
+- **Smart WASAPI Audio Mute & Complete Post-Prayer Restore (Chrome, Browsers & Games)**: Upgraded native Windows Core Audio isolation to track every muted app across four identifiers (instance ID, persistent session ID, Volume Mixer grouping GUID, and canonical executable name with anti-cheat fallback), preserve per-app volume sliders via the audio engine mute flag without zeroing sliders, respect apps already muted by the user, prevent post-unlock mute race conditions atomically, and automatically restore apps like Google Chrome that recreate their audio stream after pausing.
+- **Eliminated Recurring `Enable Audio` Prompt**: Configured unified process-wide WebView2 autoplay and non-throttling flags at startup so the Windows desktop app launches with audio ready automatically without showing the `Enable Audio` banner, while remembering acknowledgment across browser preview sessions.
+- **Manual Launch vs. Windows Startup Behavior**: Fixed startup handling so manually launching Rafiq always opens the dashboard window, while automatic launches via Windows Startup (`--autostart`) respect the `Start Minimized to Tray` setting.
+
+### Changed
+- **Frontend & Rust Runtime Performance Optimizations**: Memoized next-day prayer calculations and key UI components (`TopBar`, `DailyDhikrCard`, `PrayerCheckInModal`), cached `Intl.DateTimeFormat` instances, throttled collapsed gadget IPC updates, reduced Azan playback render ticker frequency, optimized lock-screen WASAPI guard polling, and stripped all source comments for a cleaner, leaner codebase.
+
 ## [4.0.0] - 2026-12-05
 
 ### Added
@@ -92,6 +104,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 يُوثَّق في هذا الملف جميع التغييرات المهمة في تطبيق **Rafiq**.
 
 يتبع هذا الملف تنسيق [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ونظام الترقيم الدلالي [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [4.1.0] - 2026-12-07
+
+### إصلاحات (Fixed)
+- **ثبات أداة الحافة العلوية `Top-center hover-edge gadget` وبقاؤها فوق جميع التطبيقات**: تطبيق خصائص نوافذ Win32 الأصلية (`WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST`) مع التموضع الفيزيائي الدقيق حسب مقياس DPI وحماية الإغلاق ومراقب تلقائي يعيد بناء الأداة ويرفعها فوراً فوق جميع التطبيقات العاملة عند فتحها أو عرض التنبيهات، دون أن تختفي تلقائياً عند الضغط على `Win+D` أو تغيّر الشاشة.
+- **إصلاح تذكير التحقق بعد الصلاة كل 15 دقيقة**: إضافة مُجدوِل زمني أصلي داخل نواة Rust لا يتأثر بتقليص WebView2 في شريط المهام، وحل تعارض تهيئة نافذة التحقق الذي كان يمنع ظهور البطاقة، وإصلاح شرط الإلغاء المبكر الذي كان يلغي التذكير المستحق إذا بقي أقل من 15 دقيقة على قفل الصلاة التالية.
+- **تحديد ذكي للتطبيقات المكتومة واستعادة كاملة للصوت بعد الأذان (مثل Google Chrome والألعاب)**: ترقية نظام عزل الصوت عبر WASAPI ليتعرف بدقة على كل تطبيق كتمه Rafiq عبر 4 معرّفات (معرّف الجلسة اللحظي، ومعرّف الجلسة الدائم، ومجموعة خلاط الصوت GUID، واسم الملف التنفيذي)، مع استخدام علم الكتم دون تصفير مؤشرات الصوت، واحترام التطبيقات المكتومة مسبقاً من المستخدم، ومنع أي تعارض يعيد الكتم بعد الفتح، ومتابعة التطبيقات التي تعيد إنشاء جلسة صوت جديدة بعد الإيقاف المؤقت مثل Google Chrome لاستعادة صوتها تلقائياً فور تشغيلها.
+- **إزالة ظهور رسالة `Enable Audio` عند كل فتح للتطبيق**: تفعيل سياسة التشغيل الصوتي التلقائي ومنع تقليص المؤقتات على مستوى عملية WebView2 بالكامل عند الإقلاع حتى يعمل صوت الأذان مباشرة دون إظهار رسالة التفعيل في تطبيق Windows، مع حفظ التفعيل في معاينة المتصفح.
+- **إصلاح سلوك التشغيل اليدوي مقابل التشغيل التلقائي مع Windows**: يفتح تشغيل Rafiq يدوياً لوحة التحكم مباشرة دائماً، بينما يلتزم التشغيل التلقائي عند بدء Windows (`--autostart`) بإعداد البدء المصغّر في شريط المهام.
+
+### تحسينات وتعديلات (Changed)
+- **تحسينات شاملة للأداء في الواجهة ونواة Rust**: تخزين مؤقت لحسابات صلوات اليوم التالي ومنسّقات الوقت والتاريخ `Intl.DateTimeFormat`، وتطبيق `React.memo` على المكونات الرئيسية، وتقليل رسائل IPC للأداة العلوية أثناء طيّها، وتقليل إعادة التصوير أثناء تشغيل الأذان، وتحسين استهلاك مراقب الصوت أثناء القفل، وتنظيف كامل الشيفرة البرمجية من التعليقات.
 
 ## [4.0.0] - 2026-12-05
 

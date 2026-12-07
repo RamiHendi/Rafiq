@@ -1,4 +1,3 @@
-//! Native Tauri v2 Windows System Tray with localized menu & live state sync.
 
 use crate::autostart;
 use crate::state::AppState;

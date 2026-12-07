@@ -1,5 +1,3 @@
-//! Native Windows Global System Media Transport Controls (WinRT GSMTC).
-//! Pauses active external media players (Spotify, browsers, VLC, etc.) without PowerShell.
 
 use serde::Serialize;
 

@@ -463,7 +463,7 @@ class AzanAudioEngine {
       if (this.isPlayingState) {
         this.emitSnapshot();
       }
-    }, 100);
+    }, 250);
   }
 
   private handlePlaybackCompleted(): void {

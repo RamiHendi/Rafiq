@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowUpCircle, CheckCircle2, Download, Menu, Moon, Sun } from 'lucide-react';
 import { NavSection } from '../types/prayer';
 import { GitHubUpdateInfo } from '../utils/updateChecker';
@@ -21,7 +22,7 @@ const SETTINGS_SECTIONS = new Set<NavSection>([
   'language',
 ]);
 
-export function TopBar({
+export const TopBar = memo(function TopBar({
   activeSection,
   theme,
   onToggleTheme,
@@ -164,4 +165,4 @@ export function TopBar({
       </div>
     </header>
   );
-}
+});

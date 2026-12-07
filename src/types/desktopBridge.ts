@@ -90,8 +90,15 @@ export interface RafiqDesktopBridge {
   hideFloatingAlert: () => void;
   showPrayerCheckIn?: (payload: PrayerCheckInPayload) => void;
   hidePrayerCheckIn?: () => void;
+  schedulePrayerCheckInReminder?: (
+    fireAtMs: number | null,
+    payload: PrayerCheckInPayload | null
+  ) => void;
+  scheduleNextLockDeadline?: (lockAtMs: number | null) => void;
   respondPrayerCheckIn?: (response: PrayerCheckInResponse) => void;
   onPrayerCheckInResponse?: (cb: (res: PrayerCheckInResponse) => void) => () => void;
+  onCheckInTimerDue?: (cb: () => void) => () => void;
+  onLockTimerDue?: (cb: () => void) => () => void;
   engageLock: () => void;
   releaseLock: () => void;
   updateTrayTooltip: (text: string) => void;

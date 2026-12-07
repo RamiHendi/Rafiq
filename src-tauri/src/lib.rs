@@ -159,6 +159,20 @@ fn rafiq_hide_prayer_checkin(app: AppHandle) {
 }
 
 #[tauri::command]
+fn rafiq_schedule_prayer_checkin(
+    app: AppHandle,
+    fire_at_ms: Option<u64>,
+    payload: Option<serde_json::Value>,
+) {
+    windows_mgr::schedule_checkin_reminder(&app, fire_at_ms, payload);
+}
+
+#[tauri::command]
+fn rafiq_schedule_next_lock(app: AppHandle, lock_at_ms: Option<u64>) {
+    windows_mgr::schedule_next_lock(&app, lock_at_ms);
+}
+
+#[tauri::command]
 fn rafiq_respond_prayer_checkin(app: AppHandle, response: serde_json::Value) {
     windows_mgr::hide_checkin_window(&app);
     let _ = app.emit("rafiq:prayer-checkin-response", response);
@@ -226,8 +240,8 @@ fn rafiq_open_main_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn rafiq_overlay_ready(app: AppHandle, kind: String) {
-    windows_mgr::replay_overlay_state(&app, &kind);
+fn rafiq_overlay_ready(app: AppHandle, kind: String) -> serde_json::Value {
+    windows_mgr::replay_overlay_state(&app, &kind)
 }
 
 pub fn run() {
@@ -240,8 +254,8 @@ pub fn run() {
             let is_portable = AppState::detect_portable_mode();
             let data_dir = AppState::resolve_data_dir(handle, is_portable);
             let persisted_flags = AppState::load_persisted_flags(&data_dir);
-            let start_minimized = persisted_flags.start_minimized_to_tray
-                || std::env::args().any(|a| a.eq_ignore_ascii_case("--autostart"));
+            let is_autostart = std::env::args().any(|a| a.eq_ignore_ascii_case("--autostart"));
+            let start_minimized = is_autostart && persisted_flags.start_minimized_to_tray;
 
             let app_state = AppState {
                 is_portable,
@@ -251,16 +265,22 @@ pub fn run() {
                 last_gadget_payload: Mutex::new(None),
                 active_alert_payload: Mutex::new(None),
                 active_checkin_payload: Mutex::new(None),
+                scheduled_checkin_at_ms: Mutex::new(None),
+                staged_checkin_payload: Mutex::new(None),
+                scheduled_next_lock_at_ms: Mutex::new(None),
                 audio_restore: Mutex::new(state::AudioRestoreManifest {
                     sessions: HashMap::new(),
                 }),
+                pending_audio_restore: Mutex::new(None),
                 is_locked: AtomicBool::new(false),
                 is_quitting: AtomicBool::new(false),
                 gadget_expanded: AtomicBool::new(false),
                 gadget_has_alert: AtomicBool::new(false),
+                allow_gadget_close: AtomicBool::new(false),
+                allow_checkin_close: AtomicBool::new(false),
+                allow_secondary_close: AtomicBool::new(false),
             };
 
-            // Restore any external audio sessions left muted after an unexpected shutdown
             audio_mixer::recover_from_crash_if_needed(&app_state);
 
             app.manage(app_state);
@@ -275,15 +295,31 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    let app = window.app_handle();
-                    let state = app.state::<AppState>();
-                    if !state.is_quitting.load(Ordering::SeqCst) {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let state = app.state::<AppState>();
+                if state.is_quitting.load(Ordering::SeqCst) {
+                    return;
+                }
+                let label = window.label();
+                if label == "main" {
+                    api.prevent_close();
+                    if !state.is_locked.load(Ordering::SeqCst) {
+                        windows_mgr::hide_main_window_to_tray(app);
+                    }
+                } else if label == "gadget" {
+                    if !state.allow_gadget_close.load(Ordering::SeqCst) {
                         api.prevent_close();
-                        if !state.is_locked.load(Ordering::SeqCst) {
-                            windows_mgr::hide_main_window_to_tray(app);
-                        }
+                    }
+                } else if label == "checkin" {
+                    if !state.allow_checkin_close.load(Ordering::SeqCst) {
+                        api.prevent_close();
+                    }
+                } else if label.starts_with("secondary-lock-") {
+                    if !state.allow_secondary_close.load(Ordering::SeqCst)
+                        && state.is_locked.load(Ordering::SeqCst)
+                    {
+                        api.prevent_close();
                     }
                 }
             }
@@ -301,6 +337,8 @@ pub fn run() {
             rafiq_hide_floating_alert,
             rafiq_show_prayer_checkin,
             rafiq_hide_prayer_checkin,
+            rafiq_schedule_prayer_checkin,
+            rafiq_schedule_next_lock,
             rafiq_respond_prayer_checkin,
             rafiq_engage_lock,
             rafiq_release_lock,

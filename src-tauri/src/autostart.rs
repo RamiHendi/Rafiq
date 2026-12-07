@@ -1,4 +1,3 @@
-//! Native Windows HKCU Run Registry autostart manager (zero PowerShell).
 
 #[cfg(windows)]
 pub fn set_windows_startup(enabled: bool, is_portable: bool) {

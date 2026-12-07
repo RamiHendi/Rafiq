@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CheckCircle2, Clock } from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 import { PrayerCheckInPayload } from '../types/prayer';
@@ -8,7 +9,7 @@ interface PrayerCheckInModalProps {
   onAnsweredNotYet: () => void;
 }
 
-export function PrayerCheckInModal({
+export const PrayerCheckInModal = memo(function PrayerCheckInModal({
   payload,
   onAnsweredPrayed,
   onAnsweredNotYet,
@@ -115,4 +116,4 @@ export function PrayerCheckInModal({
       </div>
     </div>
   );
-}
+});

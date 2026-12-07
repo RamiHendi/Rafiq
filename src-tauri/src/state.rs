@@ -94,6 +94,16 @@ impl Default for PersistedRuntimeFlags {
 #[serde(rename_all = "camelCase")]
 pub struct AudioSessionRestoreEntry {
     pub instance_id: String,
+    #[serde(default)]
+    pub session_id: String,
+    #[serde(default)]
+    pub grouping_param: Option<String>,
+    #[serde(default)]
+    pub exe_key: Option<String>,
+    #[serde(default)]
+    pub pid: u32,
+    #[serde(default)]
+    pub is_system_sounds: bool,
     pub original_muted: bool,
     pub original_volume: f32,
 }
@@ -112,11 +122,18 @@ pub struct AppState {
     pub last_gadget_payload: Mutex<Option<serde_json::Value>>,
     pub active_alert_payload: Mutex<Option<serde_json::Value>>,
     pub active_checkin_payload: Mutex<Option<serde_json::Value>>,
+    pub scheduled_checkin_at_ms: Mutex<Option<u64>>,
+    pub staged_checkin_payload: Mutex<Option<serde_json::Value>>,
+    pub scheduled_next_lock_at_ms: Mutex<Option<u64>>,
     pub audio_restore: Mutex<AudioRestoreManifest>,
+    pub pending_audio_restore: Mutex<Option<(u64, AudioRestoreManifest)>>,
     pub is_locked: AtomicBool,
     pub is_quitting: AtomicBool,
     pub gadget_expanded: AtomicBool,
     pub gadget_has_alert: AtomicBool,
+    pub allow_gadget_close: AtomicBool,
+    pub allow_checkin_close: AtomicBool,
+    pub allow_secondary_close: AtomicBool,
 }
 
 impl AppState {

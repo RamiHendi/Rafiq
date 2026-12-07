@@ -300,15 +300,15 @@
     </div>
 
     <script>
-      (function () {
+      (async function () {
         const invoke = (cmd, args) =>
           window.__TAURI__?.core?.invoke
             ? window.__TAURI__.core.invoke(cmd, args)
-            : Promise.resolve();
+            : Promise.resolve(null);
         const listen = (ev, cb) =>
           window.__TAURI__?.event?.listen
             ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
-            : Promise.resolve();
+            : Promise.resolve(() => {});
 
         let activeLang = 'default';
         const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -329,25 +329,15 @@
           document.body.classList.toggle('lang-default', activeLang === 'default');
         }
 
-        document.getElementById('gadget-card').addEventListener('click', () => {
-          void invoke('rafiq_open_main_window');
-        });
-
-        document.getElementById('a-close').addEventListener('click', (e) => {
-          e.stopPropagation();
-          document.body.classList.remove('has-alert');
-          void invoke('rafiq_hide_floating_alert');
-        });
-
-        void listen('rafiq:gadget-state', (state) => {
+        function applyGadgetState(state) {
           if (state && state.expanded) {
             document.body.classList.add('expanded');
-          } else {
+          } else if (!document.body.classList.contains('has-alert')) {
             document.body.classList.remove('expanded');
           }
-        });
+        }
 
-        void listen('rafiq:gadget-data', (data) => {
+        function applyGadgetData(data) {
           if (!data) return;
           applyDirection(data.dir, data.language);
           document.getElementById('g-name').textContent =
@@ -359,9 +349,9 @@
           document.getElementById('g-lock').textContent = fmtAr(
             data.lockLabel || data.lockClock || '--:--'
           );
-        });
+        }
 
-        void listen('rafiq:gadget-alert', (data) => {
+        function applyGadgetAlert(data) {
           if (!data) {
             document.body.classList.remove('has-alert');
             return;
@@ -387,9 +377,41 @@
           }
           document.body.classList.add('has-alert');
           document.body.classList.add('expanded');
+        }
+
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.altKey && e.key === 'F4') {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          },
+          true
+        );
+
+        document.getElementById('gadget-card').addEventListener('click', () => {
+          void invoke('rafiq_open_main_window');
         });
 
-        void invoke('rafiq_overlay_ready', { kind: 'gadget' });
+        document.getElementById('a-close').addEventListener('click', (e) => {
+          e.stopPropagation();
+          document.body.classList.remove('has-alert');
+          void invoke('rafiq_hide_floating_alert');
+        });
+
+        await Promise.all([
+          listen('rafiq:gadget-state', applyGadgetState),
+          listen('rafiq:gadget-data', applyGadgetData),
+          listen('rafiq:gadget-alert', applyGadgetAlert),
+        ]);
+
+        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'gadget' }).catch(() => null);
+        if (snapshot && typeof snapshot === 'object') {
+          if (snapshot.data) applyGadgetData(snapshot.data);
+          if (snapshot.alert) applyGadgetAlert(snapshot.alert);
+          applyGadgetState({ expanded: Boolean(snapshot.expanded || snapshot.alert) });
+        }
       })();
     </script>
   </body>

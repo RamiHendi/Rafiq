@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw } from 'lucide-react';
 import { getLocalDateKey } from '../utils/prayerEngine';
 import { useI18n } from '../i18n/LanguageContext';
@@ -13,7 +13,8 @@ interface DailyDhikrCardProps {
   onOpenTreasury: () => void;
 }
 
-export function DailyDhikrCard({ now, onOpenTreasury }: DailyDhikrCardProps) {
+export const DailyDhikrCard = memo(
+  function DailyDhikrCard({ now, onOpenTreasury }: DailyDhikrCardProps) {
   const { lang, isRtl, t } = useI18n();
   const dateKey = getLocalDateKey(now);
   const todaysPick = useMemo(
@@ -158,4 +159,8 @@ export function DailyDhikrCard({ now, onOpenTreasury }: DailyDhikrCardProps) {
       </div>
     </section>
   );
-}
+},
+  (prev, next) =>
+    getLocalDateKey(prev.now) === getLocalDateKey(next.now) &&
+    prev.onOpenTreasury === next.onOpenTreasury
+);

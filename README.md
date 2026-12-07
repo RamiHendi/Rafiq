@@ -8,7 +8,7 @@
 
 ## Massive Size & Performance Leap (~250 MB → ~2.5 MB)
 
-By completely replacing Electron/Chromium and external PowerShell scripts with a pure native **Rust** backend and Windows' built-in **WebView2**, Rafiq v4.0.0 achieves a **~99% reduction in application size** while delivering instant startup and whisper-quiet background efficiency:
+By completely replacing Electron/Chromium and external PowerShell scripts with a pure native **Rust** backend and Windows' built-in **WebView2**, From v4.0.0 Rafiq achieves a **~99% reduction in application size** while delivering instant startup and whisper-quiet background efficiency:
 
 | Metric | Previous Electron Builds | **Rafiq v4.0.0 (Native Rust)** | Improvement |
 | :--- | :--- | :--- | :--- |

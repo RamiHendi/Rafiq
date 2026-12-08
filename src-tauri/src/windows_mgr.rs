@@ -808,6 +808,7 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
         return;
     };
     if let Some(win) = app.get_webview_window("checkin") {
+        let _ = win.emit("rafiq:prayer-checkin-data", payload.clone());
         configure_overlay_ex_style(app, &win, false);
         position_checkin_window_on_ui(app, &win, true);
         pin_window_topmost(app, &win, true, true);
@@ -819,6 +820,84 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
                 err.to_string(),
                 None,
             );
+        } else {
+            state
+                .diagnostics
+                .record_info("windows_mgr", "checkin.shown", "Prayer check-in popup displayed");
+        }
+        let app_followup = app.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            let app_ui = app_followup.clone();
+            let _ = app_followup.run_on_main_thread(move || {
+                let st = app_ui.state::<AppState>();
+                if st.is_locked.load(Ordering::SeqCst) || st.is_quitting.load(Ordering::SeqCst) {
+                    return;
+                }
+                if let Some(active) = st.active_checkin_payload.lock().clone() {
+                    if let Some(w) = app_ui.get_webview_window("checkin") {
+                        let _ = w.emit("rafiq:prayer-checkin-data", active);
+                        pin_window_topmost(&app_ui, &w, true, false);
+                    }
+                }
+            });
+        });
+    }
+}
+
+pub fn ensure_checkin_window_on_startup(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    if state.is_quitting.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    if app.get_webview_window("checkin").is_some() {
+        return Ok(());
+    }
+    if state.creating_checkin.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+
+    state.allow_checkin_close.store(false, Ordering::SeqCst);
+    let (mx, my, mw, mh, scale) = refresh_primary_monitor_bounds_on_ui(app);
+    let lx = (mx as f64 / scale) + (((mw as f64 / scale) - CHECKIN_WIDTH) / 2.0).round();
+    let ly = (my as f64 / scale) + (((mh as f64 / scale) - CHECKIN_HEIGHT) / 2.0).round();
+
+    let built = WebviewWindowBuilder::new(
+        app,
+        "checkin",
+        WebviewUrl::App("desktop/checkin.html".into()),
+    )
+    .title("Rafiq Check-In")
+    .inner_size(CHECKIN_WIDTH, CHECKIN_HEIGHT)
+    .position(lx, ly)
+    .transparent(true)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .shadow(false)
+    .focused(false)
+    .visible(false)
+    .build();
+
+    state.creating_checkin.store(false, Ordering::SeqCst);
+
+    match built {
+        Ok(win) => {
+            configure_overlay_ex_style(app, &win, false);
+            let _ = win.hide();
+            Ok(())
+        }
+        Err(err) => {
+            let msg = format!("Failed creating startup check-in window: {}", err);
+            state.diagnostics.record_error(
+                Some(app),
+                "windows_mgr",
+                "ensure_checkin_window_on_startup",
+                &msg,
+                None,
+            );
+            Err(msg)
         }
     }
 }
@@ -917,6 +996,15 @@ pub fn schedule_checkin_reminder(
     let state = app.state::<AppState>();
     *state.scheduled_checkin_at_ms.lock() = fire_at_ms;
     *state.staged_checkin_payload.lock() = payload;
+    if let Some(ts) = fire_at_ms {
+        let now_ms = unix_now_ms();
+        let secs = ts.saturating_sub(now_ms) / 1000;
+        state.diagnostics.record_info(
+            "windows_mgr",
+            "checkin.scheduled",
+            format!("Next prayer check-in scheduled in {}s", secs),
+        );
+    }
 }
 
 pub fn schedule_next_lock(app: &AppHandle, lock_at_ms: Option<u64>) {
@@ -1348,7 +1436,7 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
                     let lock_imminent = state
                         .scheduled_next_lock_at_ms
                         .lock()
-                        .map(|lock_at| lock_at <= now_ms.saturating_add(60_000))
+                        .map(|lock_at| lock_at >= now_ms && lock_at <= now_ms.saturating_add(60_000))
                         .unwrap_or(false);
                     if !lock_imminent {
                         let already_open = state.active_checkin_payload.lock().is_some();

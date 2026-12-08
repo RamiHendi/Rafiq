@@ -317,16 +317,31 @@
           void sendAnswer('not-yet');
         });
 
+        async function syncFromBackend() {
+          try {
+            const snapshot = await invoke('rafiq_overlay_ready', { kind: 'checkin' });
+            if (snapshot && typeof snapshot === 'object' && snapshot.data) {
+              applyCheckInData(snapshot.data);
+            }
+          } catch (err) {
+            console.error('[Rafiq CheckIn] overlay_ready failed:', err);
+          }
+        }
+
         await listen('rafiq:prayer-checkin-data', applyCheckInData);
 
-        try {
-          const snapshot = await invoke('rafiq_overlay_ready', { kind: 'checkin' });
-          if (snapshot && typeof snapshot === 'object' && snapshot.data) {
-            applyCheckInData(snapshot.data);
+        window.addEventListener('focus', () => {
+          if (!activePayload) {
+            void syncFromBackend();
           }
-        } catch (err) {
-          console.error('[Rafiq CheckIn] overlay_ready failed:', err);
-        }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && !activePayload) {
+            void syncFromBackend();
+          }
+        });
+
+        await syncFromBackend();
       })();
     </script>
   </body>

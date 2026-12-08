@@ -500,6 +500,10 @@ pub fn run() {
                 let st = handle.state::<AppState>();
                 st.diagnostics.record_error(Some(handle), "app", "startup.ensure_gadget", err, None);
             }
+            if let Err(err) = windows_mgr::ensure_checkin_window_on_startup(handle) {
+                let st = handle.state::<AppState>();
+                st.diagnostics.record_error(Some(handle), "app", "startup.ensure_checkin", err, None);
+            }
             windows_mgr::start_gadget_hover_watcher(handle.clone());
 
             let crash_handle = handle.clone();

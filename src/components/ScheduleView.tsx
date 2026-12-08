@@ -135,6 +135,15 @@ export function ScheduleView({
     W: t.locationMethod.cardinalW,
   });
 
+  const obligatoryEntries = schedule.prayers.filter((p) => p.isObligatory);
+  const nowMs = now.getTime();
+  let latestPassedObligatoryIndex = -1;
+  for (let i = 0; i < obligatoryEntries.length; i += 1) {
+    if (obligatoryEntries[i].time.getTime() <= nowMs) {
+      latestPassedObligatoryIndex = i;
+    }
+  }
+
   return (
     <div className="space-y-8">
       {!audioUnlocked && (
@@ -374,12 +383,21 @@ export function ScheduleView({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
               {schedule.prayers.map((entry) => {
                 const isNext = !nextPrayer.isTomorrow && nextPrayer.prayer.id === entry.id;
-                const isUpcoming = entry.time.getTime() > now.getTime();
+                const isUpcoming = entry.time.getTime() > nowMs;
                 const isObligatory = entry.isObligatory;
                 const prayerId = entry.id as ObligatoryPrayerId;
                 const isCompleted = isObligatory && Boolean(todayLog.completed[prayerId]);
+                const obligatoryIdx = isObligatory
+                  ? obligatoryEntries.findIndex((p) => p.id === entry.id)
+                  : -1;
+                const isPastBeforeCurrent =
+                  obligatoryIdx !== -1 &&
+                  latestPassedObligatoryIndex !== -1 &&
+                  obligatoryIdx < latestPassedObligatoryIndex;
                 const isMissed =
-                  isObligatory && !isCompleted && Boolean(todayLog.missed?.[prayerId]);
+                  isObligatory &&
+                  !isCompleted &&
+                  (Boolean(todayLog.missed?.[prayerId]) || isPastBeforeCurrent);
                 const isLockEnabledForPrayer =
                   isObligatory &&
                   settings.lock.enabled &&

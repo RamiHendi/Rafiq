@@ -15,7 +15,7 @@ pub fn set_windows_startup(enabled: bool, is_portable: bool) -> Result<(), Rafiq
         let status = RegCreateKeyExW(
             HKEY_CURRENT_USER,
             w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-            0,
+            None,
             PCWSTR::null(),
             REG_OPTION_NON_VOLATILE,
             KEY_SET_VALUE,
@@ -42,7 +42,7 @@ pub fn set_windows_startup(enabled: bool, is_portable: bool) -> Result<(), Rafiq
                     let wide: Vec<u16> = cmd.encode_utf16().chain(std::iter::once(0)).collect();
                     let bytes =
                         std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
-                    let set_status = RegSetValueExW(hkey, w!("Rafiq"), 0, REG_SZ, Some(bytes));
+                    let set_status = RegSetValueExW(hkey, w!("Rafiq"), None, REG_SZ, Some(bytes));
                     if set_status.is_err() {
                         Err(RafiqError::Registry {
                             context: "RegSetValueExW(Rafiq)".into(),

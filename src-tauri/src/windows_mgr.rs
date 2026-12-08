@@ -55,7 +55,7 @@ pub fn clear_lock_execution_state() {
 
 #[cfg(windows)]
 fn apply_win11_overlay_dwm(win: &WebviewWindow) {
-    use windows::Win32::Foundation::BOOL;
+    use windows::core::BOOL;
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWCP_DONOTROUND, DWMWA_BORDER_COLOR,
         DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_WINDOW_CORNER_PREFERENCE,
@@ -97,7 +97,7 @@ fn apply_win11_overlay_dwm(_win: &WebviewWindow) {}
 pub fn apply_win11_main_theme(app: &AppHandle, dark: bool) {
     let app_clone = app.clone();
     let _ = app.run_on_main_thread(move || {
-        use windows::Win32::Foundation::BOOL;
+        use windows::core::BOOL;
         use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 
         if let Some(win) = app_clone.get_webview_window("main") {
@@ -160,7 +160,7 @@ fn configure_overlay_ex_style(app: &AppHandle, win: &WebviewWindow, no_activate:
             }
             if let Err(e) = SetWindowPos(
                 hwnd,
-                HWND_TOPMOST,
+                Some(HWND_TOPMOST),
                 0,
                 0,
                 0,
@@ -185,7 +185,6 @@ fn configure_overlay_ex_style(_app: &AppHandle, _win: &WebviewWindow, _no_activa
 
 #[cfg(windows)]
 fn activate_topmost_window_win11(hwnd: windows::Win32::Foundation::HWND) {
-    use windows::Win32::Foundation::BOOL;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
         AllowSetForegroundWindow, BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId,
@@ -208,13 +207,13 @@ fn activate_topmost_window_win11(hwnd: windows::Win32::Foundation::HWND) {
 
         let attached = fg_tid != 0
             && fg_tid != cur_tid
-            && AttachThreadInput(cur_tid, fg_tid, BOOL::from(true)).as_bool();
+            && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
 
         let _ = BringWindowToTop(hwnd);
         let _ = SetForegroundWindow(hwnd);
 
         if attached {
-            let _ = AttachThreadInput(cur_tid, fg_tid, BOOL::from(false));
+            let _ = AttachThreadInput(cur_tid, fg_tid, false);
         }
     }
 }
@@ -264,9 +263,9 @@ fn pin_window_topmost(
         }
         let cur_ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
         if (cur_ex & (WS_EX_TOPMOST.0 as i32)) == 0 {
-            let _ = SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+            let _ = SetWindowPos(hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
         }
-        if let Err(e) = SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags) {
+        if let Err(e) = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) {
             let st = app.state::<AppState>();
             st.diagnostics.record_error(
                 Some(app),
@@ -333,7 +332,7 @@ fn set_window_rect_topmost_on_ui(
             flags |= SWP_NOACTIVATE;
         }
         unsafe {
-            if let Err(e) = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w as i32, h as i32, flags) {
+            if let Err(e) = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w as i32, h as i32, flags) {
                 let st = app.state::<AppState>();
                 st.diagnostics.record_error(
                     Some(app),
@@ -979,7 +978,8 @@ pub fn replay_overlay_state(app: &AppHandle, kind: &str) -> serde_json::Value {
 
 #[cfg(windows)]
 fn enumerate_secondary_monitors_win32() -> Vec<(i32, i32, u32, u32, f64)> {
-    use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
@@ -1012,7 +1012,7 @@ fn enumerate_secondary_monitors_win32() -> Vec<(i32, i32, u32, u32, f64)> {
     let mut monitors: Vec<(i32, i32, u32, u32, f64)> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(
-            HDC::default(),
+            None,
             None,
             Some(enum_proc),
             LPARAM(&mut monitors as *mut Vec<(i32, i32, u32, u32, f64)> as isize),

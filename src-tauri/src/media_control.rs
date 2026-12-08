@@ -56,8 +56,8 @@ mod win_impl {
                 message: e.message(),
             }
         })?;
-        let manager = op.get().map_err(|e| RafiqError::WinRt {
-            context: "GSMTC::RequestAsync::get".into(),
+        let manager = op.join().map_err(|e| RafiqError::WinRt {
+            context: "GSMTC::RequestAsync::join".into(),
             hresult: format!("0x{:08X}", e.code().0 as u32),
             message: e.message(),
         })?;
@@ -87,7 +87,7 @@ mod win_impl {
 
             if is_playing {
                 match session.TryPauseAsync() {
-                    Ok(pause_op) => match pause_op.get() {
+                    Ok(pause_op) => match pause_op.join() {
                         Ok(true) => {
                             summary.paused_count += 1;
                             if !app_id.is_empty() && !summary.apps.contains(&app_id) {
@@ -102,7 +102,7 @@ mod win_impl {
                         Err(e) => {
                             summary
                                 .errors
-                                .push(format!("TryPauseAsync::get failed for '{}': {}", app_id, e));
+                                .push(format!("TryPauseAsync::join failed for '{}': {}", app_id, e));
                         }
                     },
                     Err(e) => {

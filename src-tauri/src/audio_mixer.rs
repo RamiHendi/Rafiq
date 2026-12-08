@@ -21,7 +21,7 @@ mod win_impl {
     use std::os::windows::ffi::OsStringExt;
     use windows::core::{Interface, PWSTR};
     use windows::Win32::Foundation::{
-        CloseHandle, BOOL, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, S_FALSE, S_OK,
+        CloseHandle, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, S_FALSE, S_OK,
     };
     use windows::Win32::Media::Audio::{
         eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2,
@@ -376,7 +376,7 @@ mod win_impl {
 
                     if !is_sys_sounds && excluded_pids.contains(&pid) {
                         if vol.GetMute().map(|b| b.as_bool()).unwrap_or(false) {
-                            let _ = vol.SetMute(BOOL::from(false), std::ptr::null());
+                            let _ = vol.SetMute(false, std::ptr::null());
                         }
                         continue;
                     }
@@ -466,7 +466,7 @@ mod win_impl {
                     };
 
                     if !currently_muted {
-                        if let Err(e) = vol.SetMute(BOOL::from(true), std::ptr::null()) {
+                        if let Err(e) = vol.SetMute(true, std::ptr::null()) {
                             report
                                 .errors
                                 .push(format!("SetMute(true) failed for {}: {}", label, e));
@@ -601,7 +601,7 @@ mod win_impl {
                             restore_ok = false;
                         }
                     }
-                    if let Err(e) = vol.SetMute(BOOL::from(entry.original_muted), std::ptr::null())
+                    if let Err(e) = vol.SetMute(entry.original_muted, std::ptr::null())
                     {
                         errors.push(format!(
                             "SetMute({}) failed for {:?}: {}",

@@ -147,21 +147,20 @@ mod win_impl {
     impl PdhGpuSampler {
         fn open() -> Result<Self, RafiqError> {
             unsafe {
-                let mut query = std::mem::MaybeUninit::<PDH_HQUERY>::zeroed();
-                let open_status = PdhOpenQueryW(PCWSTR::null(), 0, query.as_mut_ptr());
+                let mut query = PDH_HQUERY::default();
+                let open_status = PdhOpenQueryW(PCWSTR::null(), 0, &mut query);
                 if open_status != 0 {
                     return Err(RafiqError::Pdh {
                         context: "PdhOpenQueryW".into(),
                         status: format!("0x{:08X}", open_status),
                     });
                 }
-                let query = query.assume_init();
-                let mut counter = std::mem::MaybeUninit::<PDH_HCOUNTER>::zeroed();
+                let mut counter = PDH_HCOUNTER::default();
                 let add_status = PdhAddEnglishCounterW(
                     query,
                     w!("\\GPU Engine(*engtype_3D)\\Utilization Percentage"),
                     0,
-                    counter.as_mut_ptr(),
+                    &mut counter,
                 );
                 if add_status != 0 {
                     let _ = PdhCloseQuery(query);
@@ -170,7 +169,6 @@ mod win_impl {
                         status: format!("0x{:08X}", add_status),
                     });
                 }
-                let counter = counter.assume_init();
                 let warm_status = PdhCollectQueryData(query);
                 if warm_status != 0 {
                     let _ = PdhCloseQuery(query);

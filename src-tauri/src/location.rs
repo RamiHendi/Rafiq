@@ -74,7 +74,7 @@ fn query_winrt_geolocator() -> WindowsLocationResult {
     };
 
     match Geolocator::RequestAccessAsync() {
-        Ok(access_op) => match access_op.get() {
+        Ok(access_op) => match access_op.join() {
             Ok(GeolocationAccessStatus::Denied) => {
                 return err_result(
                     "PERMISSION_DENIED",
@@ -86,7 +86,7 @@ fn query_winrt_geolocator() -> WindowsLocationResult {
                 return err_result(
                     "DISABLED",
                     format!(
-                        "Geolocator::RequestAccessAsync::get failed (0x{:08X}): {}",
+                        "Geolocator::RequestAccessAsync::join failed (0x{:08X}): {}",
                         e.code().0 as u32,
                         e.message()
                     ),
@@ -133,7 +133,7 @@ fn query_winrt_geolocator() -> WindowsLocationResult {
         }
     };
 
-    match pos_op.get() {
+    match pos_op.join() {
         Ok(pos) => {
             let coord = match pos.Coordinate() {
                 Ok(c) => c,

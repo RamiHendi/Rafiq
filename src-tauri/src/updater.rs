@@ -225,14 +225,13 @@ pub fn open_https_url(url: &str) -> Result<bool, RafiqError> {
     #[cfg(windows)]
     {
         use windows::core::{w, PCWSTR};
-        use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
         let wide: Vec<u16> = trimmed.encode_utf16().chain(std::iter::once(0)).collect();
         unsafe {
             let res = ShellExecuteW(
-                HWND::default(),
+                None,
                 w!("open"),
                 PCWSTR(wide.as_ptr()),
                 PCWSTR::null(),

@@ -98,9 +98,13 @@
 
         await listen('rafiq:secondary-lock-data', applySecondaryData);
 
-        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'secondary-lock' }).catch(() => null);
-        if (snapshot && typeof snapshot === 'object') {
-          applySecondaryData(snapshot);
+        try {
+          const snapshot = await invoke('rafiq_overlay_ready', { kind: 'secondary-lock' });
+          if (snapshot && typeof snapshot === 'object') {
+            applySecondaryData(snapshot);
+          }
+        } catch (err) {
+          console.error('[Rafiq SecondaryLock] overlay_ready failed:', err);
         }
       })();
     </script>

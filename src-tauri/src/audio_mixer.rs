@@ -1,13 +1,17 @@
 
+use crate::diagnostics::RafiqError;
 use crate::state::{AppState, AudioRestoreManifest, AudioSessionRestoreEntry};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MixerMuteReport {
     pub muted_count: usize,
     pub muted_apps: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<String>,
 }
 
 #[cfg(windows)]
@@ -20,8 +24,8 @@ mod win_impl {
         CloseHandle, BOOL, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, S_FALSE, S_OK,
     };
     use windows::Win32::Media::Audio::{
-        eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
-        ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+        eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2,
+        IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -38,14 +42,19 @@ mod win_impl {
 
     struct ComGuard(bool);
     impl ComGuard {
-        fn init() -> Self {
+        fn init(context: &str) -> Result<Self, RafiqError> {
             unsafe {
                 let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
-                let should_uninit = hr == S_OK || hr == S_FALSE;
-                if hr == RPC_E_CHANGED_MODE {
-                    return Self(false);
+                if hr == S_OK || hr == S_FALSE {
+                    Ok(Self(true))
+                } else if hr == RPC_E_CHANGED_MODE {
+                    Ok(Self(false))
+                } else {
+                    Err(RafiqError::Com {
+                        context: context.into(),
+                        hresult: format!("0x{:08X}", hr.0 as u32),
+                    })
                 }
-                Self(should_uninit)
             }
         }
     }
@@ -57,16 +66,20 @@ mod win_impl {
         }
     }
 
-    fn collect_self_process_tree() -> HashSet<u32> {
+    fn collect_self_process_tree() -> Result<HashSet<u32>, RafiqError> {
         let root_pid = std::process::id();
         let mut excluded = HashSet::new();
         excluded.insert(root_pid);
 
         let mut children_map: HashMap<u32, Vec<u32>> = HashMap::new();
         unsafe {
-            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-                return excluded;
-            };
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(|e| {
+                RafiqError::Win32 {
+                    context: "CreateToolhelp32Snapshot".into(),
+                    code: format!("0x{:08X}", e.code().0 as u32),
+                    message: e.message(),
+                }
+            })?;
             let mut entry = PROCESSENTRY32W {
                 dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
                 ..Default::default()
@@ -96,7 +109,7 @@ mod win_impl {
             }
         }
 
-        excluded
+        Ok(excluded)
     }
 
     fn process_exe_name(pid: u32) -> String {
@@ -282,42 +295,63 @@ mod win_impl {
         None
     }
 
-    pub fn mute_all_except_self(state: &AppState) -> MixerMuteReport {
+    pub fn mute_all_except_self(state: &AppState) -> Result<MixerMuteReport, RafiqError> {
         use std::sync::atomic::Ordering;
 
-        let _com = ComGuard::init();
-        let excluded_pids = collect_self_process_tree();
+        let _com = ComGuard::init("audio_mixer::mute_all_except_self")?;
+        let excluded_pids = collect_self_process_tree()?;
         let mut report = MixerMuteReport::default();
 
-        let mut manifest_guard = match state.audio_restore.lock() {
-            Ok(g) => g,
-            Err(_) => return report,
-        };
+        let mut manifest_guard = state.audio_restore.lock();
 
         if !state.is_locked.load(Ordering::SeqCst) || state.is_quitting.load(Ordering::SeqCst) {
-            return report;
+            return Ok(report);
         }
 
         unsafe {
-            let Ok(enumerator) =
+            let enumerator =
                 CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
-            else {
-                return report;
-            };
-            let Ok(collection) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
-                return report;
-            };
-            let dev_count = collection.GetCount().unwrap_or(0);
+                    .map_err(|e| RafiqError::Win32 {
+                        context: "CoCreateInstance(MMDeviceEnumerator)".into(),
+                        code: format!("0x{:08X}", e.code().0 as u32),
+                        message: e.message(),
+                    })?;
+            let collection = enumerator
+                .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+                .map_err(|e| RafiqError::Win32 {
+                    context: "EnumAudioEndpoints".into(),
+                    code: format!("0x{:08X}", e.code().0 as u32),
+                    message: e.message(),
+                })?;
+            let dev_count = collection.GetCount().map_err(|e| RafiqError::Win32 {
+                context: "IMMDeviceCollection::GetCount".into(),
+                code: format!("0x{:08X}", e.code().0 as u32),
+                message: e.message(),
+            })?;
 
             for d in 0..dev_count {
-                let Ok(device) = collection.Item(d) else {
-                    continue;
+                let device = match collection.Item(d) {
+                    Ok(dev) => dev,
+                    Err(e) => {
+                        report.errors.push(format!("Device #{} fetch failed: {}", d, e));
+                        continue;
+                    }
                 };
-                let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
-                    continue;
+                let manager = match device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        report.errors.push(format!("Device #{} activate failed: {}", d, e));
+                        continue;
+                    }
                 };
-                let Ok(sessions) = manager.GetSessionEnumerator() else {
-                    continue;
+                let sessions = match manager.GetSessionEnumerator() {
+                    Ok(s) => s,
+                    Err(e) => {
+                        report
+                            .errors
+                            .push(format!("Device #{} session enumerator failed: {}", d, e));
+                        continue;
+                    }
                 };
                 let s_count = sessions.GetCount().unwrap_or(0);
 
@@ -325,6 +359,11 @@ mod win_impl {
                     let Ok(ctrl) = sessions.GetSession(i) else {
                         continue;
                     };
+                    if let Ok(session_state) = ctrl.GetState() {
+                        if session_state == AudioSessionStateExpired {
+                            continue;
+                        }
+                    }
                     let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
                         continue;
                     };
@@ -336,6 +375,9 @@ mod win_impl {
                     let is_sys_sounds = ctrl2.IsSystemSoundsSession() == S_OK;
 
                     if !is_sys_sounds && excluded_pids.contains(&pid) {
+                        if vol.GetMute().map(|b| b.as_bool()).unwrap_or(false) {
+                            let _ = vol.SetMute(BOOL::from(false), std::ptr::null());
+                        }
                         continue;
                     }
 
@@ -417,16 +459,22 @@ mod win_impl {
                         }
                     }
 
-                    if !currently_muted {
-                        let _ = vol.SetMute(BOOL::from(true), std::ptr::null());
-                    }
-
-                    report.muted_count += 1;
                     let label = if is_sys_sounds {
                         "System Sounds".to_string()
                     } else {
                         process_exe_name(pid)
                     };
+
+                    if !currently_muted {
+                        if let Err(e) = vol.SetMute(BOOL::from(true), std::ptr::null()) {
+                            report
+                                .errors
+                                .push(format!("SetMute(true) failed for {}: {}", label, e));
+                            continue;
+                        }
+                    }
+
+                    report.muted_count += 1;
                     if !report.muted_apps.contains(&label) {
                         report.muted_apps.push(label);
                     }
@@ -434,27 +482,38 @@ mod win_impl {
             }
         }
 
-        state.save_audio_manifest(&manifest_guard);
-        report
+        if let Err(err) = state.save_audio_manifest(&manifest_guard) {
+            report.errors.push(err.to_string());
+        }
+        Ok(report)
     }
 
-    pub fn restore_manifest(manifest: &AudioRestoreManifest) -> AudioRestoreManifest {
+    pub fn restore_manifest(
+        manifest: &AudioRestoreManifest,
+    ) -> Result<(AudioRestoreManifest, Vec<String>), RafiqError> {
         if manifest.sessions.is_empty() {
-            return AudioRestoreManifest::default();
+            return Ok((AudioRestoreManifest::default(), Vec::new()));
         }
-        let _com = ComGuard::init();
-        let excluded_pids = collect_self_process_tree();
+        let _com = ComGuard::init("audio_mixer::restore_manifest")?;
+        let excluded_pids = collect_self_process_tree()?;
         let mut matched_keys: HashSet<String> = HashSet::new();
+        let mut errors: Vec<String> = Vec::new();
 
         unsafe {
-            let Ok(enumerator) =
+            let enumerator =
                 CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
-            else {
-                return manifest.clone();
-            };
-            let Ok(collection) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
-                return manifest.clone();
-            };
+                    .map_err(|e| RafiqError::Win32 {
+                        context: "CoCreateInstance(MMDeviceEnumerator)".into(),
+                        code: format!("0x{:08X}", e.code().0 as u32),
+                        message: e.message(),
+                    })?;
+            let collection = enumerator
+                .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+                .map_err(|e| RafiqError::Win32 {
+                    context: "EnumAudioEndpoints".into(),
+                    code: format!("0x{:08X}", e.code().0 as u32),
+                    message: e.message(),
+                })?;
             let dev_count = collection.GetCount().unwrap_or(0);
 
             for d in 0..dev_count {
@@ -473,6 +532,11 @@ mod win_impl {
                     let Ok(ctrl) = sessions.GetSession(i) else {
                         continue;
                     };
+                    if let Ok(session_state) = ctrl.GetState() {
+                        if session_state == AudioSessionStateExpired {
+                            continue;
+                        }
+                    }
                     let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
                         continue;
                     };
@@ -527,21 +591,37 @@ mod win_impl {
                         cur_vol
                     };
 
+                    let mut restore_ok = true;
                     if (cur_vol - target_vol).abs() > 0.005 || cur_vol <= 0.001 {
-                        let _ = vol.SetMasterVolume(target_vol, std::ptr::null());
+                        if let Err(e) = vol.SetMasterVolume(target_vol, std::ptr::null()) {
+                            errors.push(format!(
+                                "SetMasterVolume({}) failed for {:?}: {}",
+                                target_vol, exe_key, e
+                            ));
+                            restore_ok = false;
+                        }
                     }
-                    let _ = vol.SetMute(BOOL::from(entry.original_muted), std::ptr::null());
+                    if let Err(e) = vol.SetMute(BOOL::from(entry.original_muted), std::ptr::null())
+                    {
+                        errors.push(format!(
+                            "SetMute({}) failed for {:?}: {}",
+                            entry.original_muted, exe_key, e
+                        ));
+                        restore_ok = false;
+                    }
 
-                    for (k, candidate) in &manifest.sessions {
-                        if entry_matches_session(
-                            candidate,
-                            &instance_id,
-                            &session_id,
-                            grouping_param.as_deref(),
-                            exe_key.as_deref(),
-                            is_sys_sounds,
-                        ) {
-                            matched_keys.insert(k.clone());
+                    if restore_ok {
+                        for (k, candidate) in &manifest.sessions {
+                            if entry_matches_session(
+                                candidate,
+                                &instance_id,
+                                &session_id,
+                                grouping_param.as_deref(),
+                                exe_key.as_deref(),
+                                is_sys_sounds,
+                            ) {
+                                matched_keys.insert(k.clone());
+                            }
                         }
                     }
                 }
@@ -554,7 +634,7 @@ mod win_impl {
                 remaining.sessions.insert(k.clone(), v.clone());
             }
         }
-        remaining
+        Ok((remaining, errors))
     }
 }
 
@@ -567,57 +647,102 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-pub fn mute_external_apps(state: &AppState) -> MixerMuteReport {
+pub fn mute_external_apps(
+    state: &AppState,
+    app: Option<&AppHandle>,
+) -> Result<MixerMuteReport, RafiqError> {
     #[cfg(windows)]
     {
-        win_impl::mute_all_except_self(state)
+        match win_impl::mute_all_except_self(state) {
+            Ok(report) => {
+                for err_msg in &report.errors {
+                    state.diagnostics.record_error(
+                        app,
+                        "audio_mixer",
+                        "mute_external_apps",
+                        err_msg.clone(),
+                        None,
+                    );
+                }
+                Ok(report)
+            }
+            Err(err) => {
+                state
+                    .diagnostics
+                    .record_rafiq_error(app, "audio_mixer", "mute_external_apps", &err);
+                Err(err)
+            }
+        }
     }
     #[cfg(not(windows))]
     {
-        let _ = state;
-        MixerMuteReport::default()
+        let _ = (state, app);
+        Ok(MixerMuteReport::default())
     }
 }
 
-pub fn restore_external_apps(state: &AppState) {
+pub fn restore_external_apps(state: &AppState, app: Option<&AppHandle>) -> Result<(), RafiqError> {
     let snapshot = {
-        let Ok(mut guard) = state.audio_restore.lock() else {
-            return;
-        };
+        let mut guard = state.audio_restore.lock();
         let cloned = guard.clone();
         guard.sessions.clear();
         cloned
     };
-    state.clear_audio_manifest_file();
+    if let Err(err) = state.clear_audio_manifest_file() {
+        state
+            .diagnostics
+            .record_rafiq_error(app, "audio_mixer", "clear_audio_manifest_file", &err);
+    }
 
     if snapshot.sessions.is_empty() {
-        return;
+        return Ok(());
     }
 
     #[cfg(windows)]
     {
-        let remaining = win_impl::restore_manifest(&snapshot);
-
-        if !remaining.sessions.is_empty() {
-            if let Ok(mut pending) = state.pending_audio_restore.lock() {
-                *pending = Some((now_epoch_ms() + PENDING_RESTORE_TTL_MS, remaining));
+        match win_impl::restore_manifest(&snapshot) {
+            Ok((remaining, errors)) => {
+                for err_msg in errors {
+                    state.diagnostics.record_error(
+                        app,
+                        "audio_mixer",
+                        "restore_external_apps",
+                        err_msg,
+                        None,
+                    );
+                }
+                let mut pending = state.pending_audio_restore.lock();
+                if !remaining.sessions.is_empty() {
+                    *pending = Some((now_epoch_ms() + PENDING_RESTORE_TTL_MS, remaining));
+                } else {
+                    *pending = None;
+                }
+                Ok(())
             }
-        } else if let Ok(mut pending) = state.pending_audio_restore.lock() {
-            *pending = None;
+            Err(err) => {
+                state
+                    .diagnostics
+                    .record_rafiq_error(app, "audio_mixer", "restore_external_apps", &err);
+                let mut pending = state.pending_audio_restore.lock();
+                *pending = Some((now_epoch_ms() + PENDING_RESTORE_TTL_MS, snapshot));
+                Err(err)
+            }
         }
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(())
     }
 }
 
-pub fn poll_pending_restores(state: &AppState) {
+pub fn poll_pending_restores(state: &AppState, app: Option<&AppHandle>) {
     use std::sync::atomic::Ordering;
     if state.is_locked.load(Ordering::SeqCst) || state.is_quitting.load(Ordering::SeqCst) {
         return;
     }
 
     let pending_snapshot = {
-        let Ok(mut guard) = state.pending_audio_restore.lock() else {
-            return;
-        };
+        let mut guard = state.pending_audio_restore.lock();
         let Some((expires_at, ref manifest)) = *guard else {
             return;
         };
@@ -630,30 +755,93 @@ pub fn poll_pending_restores(state: &AppState) {
 
     #[cfg(windows)]
     {
-        let remaining = win_impl::restore_manifest(&pending_snapshot.1);
-        if let Ok(mut guard) = state.pending_audio_restore.lock() {
-            if remaining.sessions.is_empty() {
-                *guard = None;
-            } else if let Some((exp, _)) = *guard {
-                if exp == pending_snapshot.0 {
-                    *guard = Some((exp, remaining));
+        match win_impl::restore_manifest(&pending_snapshot.1) {
+            Ok((remaining, errors)) => {
+                for err_msg in errors {
+                    state.diagnostics.record_error(
+                        app,
+                        "audio_mixer",
+                        "poll_pending_restores",
+                        err_msg,
+                        None,
+                    );
                 }
+                let mut guard = state.pending_audio_restore.lock();
+                if remaining.sessions.is_empty() {
+                    *guard = None;
+                } else if let Some((exp, _)) = *guard {
+                    if exp == pending_snapshot.0 {
+                        *guard = Some((exp, remaining));
+                    }
+                }
+            }
+            Err(err) => {
+                state
+                    .diagnostics
+                    .record_rafiq_error(app, "audio_mixer", "poll_pending_restores", &err);
             }
         }
     }
 }
 
-pub fn recover_from_crash_if_needed(state: &AppState) {
-    if let Some(disk_manifest) = state.load_audio_manifest_from_disk() {
-        #[cfg(windows)]
-        {
-            let remaining = win_impl::restore_manifest(&disk_manifest);
-            if !remaining.sessions.is_empty() {
-                if let Ok(mut pending) = state.pending_audio_restore.lock() {
-                    *pending = Some((now_epoch_ms() + PENDING_RESTORE_TTL_MS, remaining));
+pub fn recover_from_crash_if_needed(state: &AppState, app: Option<&AppHandle>) {
+    match state.load_audio_manifest_from_disk() {
+        Ok(Some(disk_manifest)) => {
+            #[cfg(windows)]
+            {
+                match win_impl::restore_manifest(&disk_manifest) {
+                    Ok((remaining, errors)) => {
+                        for err_msg in errors {
+                            state.diagnostics.record_error(
+                                app,
+                                "audio_mixer",
+                                "recover_from_crash",
+                                err_msg,
+                                None,
+                            );
+                        }
+                        if !remaining.sessions.is_empty() {
+                            let mut pending = state.pending_audio_restore.lock();
+                            *pending = Some((now_epoch_ms() + PENDING_RESTORE_TTL_MS, remaining));
+                        }
+                    }
+                    Err(err) => {
+                        state.diagnostics.record_rafiq_error(
+                            app,
+                            "audio_mixer",
+                            "recover_from_crash",
+                            &err,
+                        );
+                    }
                 }
             }
+            if let Err(err) = state.clear_audio_manifest_file() {
+                state.diagnostics.record_rafiq_error(
+                    app,
+                    "audio_mixer",
+                    "recover_from_crash_clear",
+                    &err,
+                );
+            }
         }
-        state.clear_audio_manifest_file();
+        Ok(None) => {}
+        Err(err) => {
+            state
+                .diagnostics
+                .record_rafiq_error(app, "audio_mixer", "load_audio_manifest", &err);
+        }
+    }
+}
+
+pub fn emergency_restore_from_disk(data_dir: &std::path::Path) {
+    let path = data_dir.join("audio-restore.json");
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(manifest) = serde_json::from_str::<AudioRestoreManifest>(&raw) {
+            #[cfg(windows)]
+            {
+                let _ = win_impl::restore_manifest(&manifest);
+            }
+            let _ = std::fs::remove_file(&path);
+        }
     }
 }

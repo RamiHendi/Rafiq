@@ -1,9 +1,10 @@
+use crate::diagnostics::{DiagnosticsStore, RafiqError};
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,6 +41,8 @@ pub struct DesktopSettingsSync {
     pub start_minimized_to_tray: bool,
     pub pause_media_before_lock_and_azan: bool,
     #[serde(default)]
+    pub theme: Option<String>,
+    #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]
     pub dir: Option<String>,
@@ -53,8 +56,9 @@ impl Default for DesktopSettingsSync {
             launch_at_windows_startup: true,
             top_center_gadget_enabled: true,
             cover_all_monitors_windows: true,
-            start_minimized_to_tray: false,
+            start_minimized_to_tray: true,
             pause_media_before_lock_and_azan: true,
+            theme: Some("light".into()),
             language: Some("default".into()),
             dir: Some("ltr".into()),
             tray_labels: Some(DesktopTrayLabels::default()),
@@ -70,9 +74,15 @@ pub struct PersistedRuntimeFlags {
     pub cover_all_monitors_windows: bool,
     pub start_minimized_to_tray: bool,
     pub pause_media_before_lock_and_azan: bool,
+    #[serde(default = "default_theme_value")]
+    pub theme: String,
     pub language: String,
     pub dir: String,
     pub tray_labels: DesktopTrayLabels,
+}
+
+fn default_theme_value() -> String {
+    "light".into()
 }
 
 impl Default for PersistedRuntimeFlags {
@@ -81,8 +91,9 @@ impl Default for PersistedRuntimeFlags {
             launch_at_windows_startup: true,
             top_center_gadget_enabled: true,
             cover_all_monitors_windows: true,
-            start_minimized_to_tray: false,
+            start_minimized_to_tray: true,
             pause_media_before_lock_and_azan: true,
+            theme: "light".into(),
             language: "default".into(),
             dir: "ltr".into(),
             tray_labels: DesktopTrayLabels::default(),
@@ -118,6 +129,7 @@ pub struct AppState {
     pub is_portable: bool,
     pub data_dir: PathBuf,
     pub github_repo: String,
+    pub diagnostics: DiagnosticsStore,
     pub flags: Mutex<PersistedRuntimeFlags>,
     pub last_gadget_payload: Mutex<Option<serde_json::Value>>,
     pub active_alert_payload: Mutex<Option<serde_json::Value>>,
@@ -130,6 +142,7 @@ pub struct AppState {
     pub primary_monitor_bounds: Mutex<(i32, i32, u32, u32, f64)>,
     pub is_locked: AtomicBool,
     pub is_quitting: AtomicBool,
+    pub audio_lock_epoch: AtomicU64,
     pub gadget_expanded: AtomicBool,
     pub gadget_has_alert: AtomicBool,
     pub allow_gadget_close: AtomicBool,
@@ -137,6 +150,31 @@ pub struct AppState {
     pub allow_secondary_close: AtomicBool,
     pub creating_gadget: AtomicBool,
     pub creating_checkin: AtomicBool,
+}
+
+fn write_atomic(path: &Path, contents: &str, context: &str) -> Result<(), RafiqError> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|source| RafiqError::Io {
+            context: format!("create_dir_all({})", context),
+            source,
+        })?;
+    }
+    let tmp_path = path.with_extension("tmp");
+    fs::write(&tmp_path, contents).map_err(|source| RafiqError::Io {
+        context: format!("write_tmp({})", context),
+        source,
+    })?;
+    if let Err(rename_err) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(path);
+        if fs::rename(&tmp_path, path).is_err() {
+            let _ = fs::remove_file(&tmp_path);
+            fs::write(path, contents).map_err(|source| RafiqError::Io {
+                context: format!("write_fallback({}, rename failed: {})", context, rename_err),
+                source,
+            })?;
+        }
+    }
+    Ok(())
 }
 
 impl AppState {
@@ -159,22 +197,31 @@ impl AppState {
         false
     }
 
-    pub fn resolve_data_dir(app: &AppHandle, is_portable: bool) -> PathBuf {
+    pub fn resolve_data_dir(app: &AppHandle, is_portable: bool) -> Result<PathBuf, RafiqError> {
         if is_portable {
             if let Ok(exe) = std::env::current_exe() {
                 if let Some(dir) = exe.parent() {
                     let portable_dir = dir.join("RafiqData");
-                    let _ = fs::create_dir_all(&portable_dir);
-                    return portable_dir;
+                    fs::create_dir_all(&portable_dir).map_err(|source| RafiqError::Io {
+                        context: "resolve_data_dir(portable)".into(),
+                        source,
+                    })?;
+                    return Ok(portable_dir);
                 }
             }
         }
         let dir = app
             .path()
             .app_data_dir()
-            .unwrap_or_else(|_| std::env::temp_dir().join("Rafiq"));
-        let _ = fs::create_dir_all(&dir);
-        dir
+            .map_err(|e| RafiqError::Tauri {
+                context: "resolve_data_dir".into(),
+                message: e.to_string(),
+            })?;
+        fs::create_dir_all(&dir).map_err(|source| RafiqError::Io {
+            context: "resolve_data_dir(app_data_dir)".into(),
+            source,
+        })?;
+        Ok(dir)
     }
 
     pub fn flags_file_path(&self) -> PathBuf {
@@ -185,38 +232,86 @@ impl AppState {
         self.data_dir.join("audio-restore.json")
     }
 
-    pub fn load_persisted_flags(data_dir: &PathBuf) -> PersistedRuntimeFlags {
+    pub fn load_persisted_flags(
+        data_dir: &Path,
+        diagnostics: &DiagnosticsStore,
+    ) -> PersistedRuntimeFlags {
         let path = data_dir.join("desktop-flags.json");
-        if let Ok(raw) = fs::read_to_string(path) {
-            if let Ok(parsed) = serde_json::from_str::<PersistedRuntimeFlags>(&raw) {
-                return parsed;
+        if !path.exists() {
+            return PersistedRuntimeFlags::default();
+        }
+        match fs::read_to_string(&path) {
+            Ok(raw) => match serde_json::from_str::<PersistedRuntimeFlags>(&raw) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    diagnostics.record_error(
+                        None,
+                        "state",
+                        "load_persisted_flags",
+                        format!("Corrupted desktop-flags.json: {}", err),
+                        None,
+                    );
+                    PersistedRuntimeFlags::default()
+                }
+            },
+            Err(err) => {
+                diagnostics.record_error(
+                    None,
+                    "state",
+                    "load_persisted_flags",
+                    format!("Failed reading desktop-flags.json: {}", err),
+                    None,
+                );
+                PersistedRuntimeFlags::default()
             }
         }
-        PersistedRuntimeFlags::default()
     }
 
-    pub fn save_flags(&self, flags: &PersistedRuntimeFlags) {
-        if let Ok(json) = serde_json::to_string_pretty(flags) {
-            let _ = fs::write(self.flags_file_path(), json);
-        }
+    pub fn save_flags(&self, flags: &PersistedRuntimeFlags) -> Result<(), RafiqError> {
+        let json = serde_json::to_string_pretty(flags).map_err(|source| RafiqError::Json {
+            context: "save_flags".into(),
+            source,
+        })?;
+        write_atomic(&self.flags_file_path(), &json, "desktop-flags.json")
     }
 
-    pub fn save_audio_manifest(&self, manifest: &AudioRestoreManifest) {
+    pub fn save_audio_manifest(&self, manifest: &AudioRestoreManifest) -> Result<(), RafiqError> {
         if manifest.sessions.is_empty() {
-            let _ = fs::remove_file(self.audio_restore_file_path());
-            return;
+            return self.clear_audio_manifest_file();
         }
-        if let Ok(json) = serde_json::to_string_pretty(manifest) {
-            let _ = fs::write(self.audio_restore_file_path(), json);
-        }
+        let json = serde_json::to_string_pretty(manifest).map_err(|source| RafiqError::Json {
+            context: "save_audio_manifest".into(),
+            source,
+        })?;
+        write_atomic(&self.audio_restore_file_path(), &json, "audio-restore.json")
     }
 
-    pub fn load_audio_manifest_from_disk(&self) -> Option<AudioRestoreManifest> {
-        let raw = fs::read_to_string(self.audio_restore_file_path()).ok()?;
-        serde_json::from_str::<AudioRestoreManifest>(&raw).ok()
+    pub fn load_audio_manifest_from_disk(&self) -> Result<Option<AudioRestoreManifest>, RafiqError> {
+        let path = self.audio_restore_file_path();
+        if !path.exists() {
+            return Ok(None);
+        }
+        let raw = fs::read_to_string(&path).map_err(|source| RafiqError::Io {
+            context: "load_audio_manifest_from_disk".into(),
+            source,
+        })?;
+        let parsed = serde_json::from_str::<AudioRestoreManifest>(&raw).map_err(|source| {
+            RafiqError::Json {
+                context: "load_audio_manifest_from_disk".into(),
+                source,
+            }
+        })?;
+        Ok(Some(parsed))
     }
 
-    pub fn clear_audio_manifest_file(&self) {
-        let _ = fs::remove_file(self.audio_restore_file_path());
+    pub fn clear_audio_manifest_file(&self) -> Result<(), RafiqError> {
+        let path = self.audio_restore_file_path();
+        if !path.exists() {
+            return Ok(());
+        }
+        fs::remove_file(&path).map_err(|source| RafiqError::Io {
+            context: "clear_audio_manifest_file".into(),
+            source,
+        })
     }
 }

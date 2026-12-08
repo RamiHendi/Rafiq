@@ -1,4 +1,6 @@
 import {
+  DesktopBackendError,
+  DesktopDiagnosticsSnapshot,
   DesktopGadgetPayload,
   DesktopSettingsSync,
   DesktopTrayLabels,
@@ -55,41 +57,14 @@ function getTauriInvoke():
   return null;
 }
 
-function subscribeTauriEvent<T>(
-  eventName: string,
-  cb: (payload: T) => void
-): () => void {
-  const win = window as TauriWindow;
-  const listenFn = win.__TAURI__?.event?.listen;
-  if (typeof listenFn !== 'function') {
-    return () => {};
+function formatUnknownError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'string') return err;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
   }
-
-  let cancelled = false;
-  let unlistenHandle: (() => void) | null = null;
-
-  listenFn<T>(eventName, (event) => {
-    if (!cancelled) {
-      cb(event.payload);
-    }
-  })
-    .then((unlisten) => {
-      if (cancelled) {
-        unlisten();
-      } else {
-        unlistenHandle = unlisten;
-      }
-    })
-    .catch(() => {
-    });
-
-  return () => {
-    cancelled = true;
-    if (unlistenHandle) {
-      unlistenHandle();
-      unlistenHandle = null;
-    }
-  };
 }
 
 export function initTauriDesktopBridge(): void {
@@ -99,117 +74,199 @@ export function initTauriDesktopBridge(): void {
   const invoke = getTauriInvoke();
   if (!invoke) return;
 
+  const errorListeners = new Set<(err: DesktopBackendError) => void>();
+
+  const emitClientError = (subsystem: string, operation: string, err: unknown) => {
+    const message = formatUnknownError(err);
+    console.error(`[Rafiq Desktop Error] ${subsystem}:${operation}`, err);
+    const payload: DesktopBackendError = {
+      timestamp: new Date().toISOString(),
+      level: 'error',
+      subsystem,
+      operation,
+      message,
+    };
+    errorListeners.forEach((listener) => listener(payload));
+  };
+
+  const subscribeTauriEvent = <T>(
+    eventName: string,
+    cb: (payload: T) => void
+  ): (() => void) => {
+    const win = window as TauriWindow;
+    const listenFn = win.__TAURI__?.event?.listen;
+    if (typeof listenFn !== 'function') {
+      emitClientError('ipc', `listen:${eventName}`, 'Tauri event API unavailable');
+      return () => {};
+    }
+
+    let cancelled = false;
+    let unlistenHandle: (() => void) | null = null;
+
+    listenFn<T>(eventName, (event) => {
+      if (!cancelled) {
+        cb(event.payload);
+      }
+    })
+      .then((unlisten) => {
+        if (cancelled) {
+          unlisten();
+        } else {
+          unlistenHandle = unlisten;
+        }
+      })
+      .catch((err) => {
+        emitClientError('ipc', `listen:${eventName}`, err);
+      });
+
+    return () => {
+      cancelled = true;
+      if (unlistenHandle) {
+        unlistenHandle();
+        unlistenHandle = null;
+      }
+    };
+  };
+
+  subscribeTauriEvent<DesktopBackendError>('rafiq:backend-error', (backendErr) => {
+    console.error(
+      `[Rafiq Rust Error] ${backendErr.subsystem}:${backendErr.operation}`,
+      backendErr
+    );
+    errorListeners.forEach((listener) => listener(backendErr));
+  });
+
+  const invokeChecked = <T>(
+    cmd: string,
+    args?: Record<string, unknown>,
+    subsystem = 'ipc'
+  ): Promise<T> =>
+    invoke<T>(cmd, args).catch((err) => {
+      emitClientError(subsystem, cmd, err);
+      throw err;
+    });
+
+  const invokeFire = (
+    cmd: string,
+    args?: Record<string, unknown>,
+    subsystem = 'ipc'
+  ): void => {
+    void invoke(cmd, args).catch((err) => {
+      emitClientError(subsystem, cmd, err);
+    });
+  };
+
   const bridge: RafiqDesktopBridge = {
     isDesktop: true,
     runtime: 'tauri-rust',
 
     getInitialSettings: () =>
-      invoke<Partial<AppSettings> | null>('rafiq_get_initial_settings').catch(() => null),
+      invokeChecked<Partial<AppSettings> | null>('rafiq_get_initial_settings', undefined, 'state'),
 
     getAppInfo: () =>
-      invoke<{ version: string; githubRepo: string; isPortable?: boolean }>(
-        'rafiq_get_app_info'
+      invokeChecked<{ version: string; githubRepo: string; isPortable?: boolean }>(
+        'rafiq_get_app_info',
+        undefined,
+        'app'
       ),
 
+    getDiagnostics: () =>
+      invokeChecked<DesktopDiagnosticsSnapshot>('rafiq_get_diagnostics', undefined, 'diagnostics'),
+
     checkForUpdates: (repoOverride?: string) =>
-      invoke<UpdateCheckResult>('rafiq_check_for_updates', {
-        repoOverride: repoOverride ?? null,
-      }),
+      invokeChecked<UpdateCheckResult>(
+        'rafiq_check_for_updates',
+        { repoOverride: repoOverride ?? null },
+        'updater'
+      ),
 
     openExternalUrl: (url: string) =>
-      invoke<boolean>('rafiq_open_external_url', { url }).catch(() => false),
+      invokeChecked<boolean>('rafiq_open_external_url', { url }, 'updater'),
 
     restartApp: (language?: AppLanguage, trayLabels?: DesktopTrayLabels) =>
-      invoke<boolean>('rafiq_restart_app', {
-        language: language ?? null,
-        trayLabels: trayLabels ?? null,
-      }).catch(() => false),
+      invokeChecked<boolean>(
+        'rafiq_restart_app',
+        {
+          language: language ?? null,
+          trayLabels: trayLabels ?? null,
+        },
+        'app'
+      ),
 
     detectWindowsLocation: (options?: { allowNetworkFallback?: boolean }) =>
-      invoke<WindowsLocationResult>('rafiq_detect_windows_location', {
-        allowNetworkFallback: Boolean(options?.allowNetworkFallback),
-      }).catch(() => ({ ok: false, error: 'UNAVAILABLE' as const })),
+      invokeChecked<WindowsLocationResult>(
+        'rafiq_detect_windows_location',
+        {
+          allowNetworkFallback: Boolean(options?.allowNetworkFallback),
+        },
+        'location'
+      ),
 
     getSystemActivity: (gpuThreshold?: number) =>
-      invoke<DetectedActivityState>('rafiq_get_system_activity', {
-        gpuThreshold: typeof gpuThreshold === 'number' ? gpuThreshold : 22,
-      }).catch(() => ({
-        active: false,
-        category: 'none' as const,
-        appName: '',
-        windowTitle: '',
-        isFullscreen: false,
-        gpuLoadPct: 0,
-        reason: '',
-        checkedAt: Date.now(),
-      })),
+      invokeChecked<DetectedActivityState>(
+        'rafiq_get_system_activity',
+        {
+          gpuThreshold: typeof gpuThreshold === 'number' ? gpuThreshold : 22,
+        },
+        'activity_sensor'
+      ),
 
     pauseExternalMedia: () =>
-      invoke<MediaPauseResult>('rafiq_pause_external_media').catch(() => ({
-        pausedCount: 0,
-        apps: [],
-        mutedCount: 0,
-        mutedApps: [],
-      })),
+      invokeChecked<MediaPauseResult>('rafiq_pause_external_media', undefined, 'audio_mixer'),
 
     showFloatingAlert: (payload: FloatingEarlyAlertPayload) => {
-      void invoke('rafiq_show_floating_alert', { payload }).catch(() => undefined);
+      invokeFire('rafiq_show_floating_alert', { payload }, 'windows_mgr');
     },
 
     hideFloatingAlert: () => {
-      void invoke('rafiq_hide_floating_alert').catch(() => undefined);
+      invokeFire('rafiq_hide_floating_alert', undefined, 'windows_mgr');
     },
 
     showPrayerCheckIn: (payload: PrayerCheckInPayload) => {
-      void invoke('rafiq_show_prayer_checkin', { payload }).catch(() => undefined);
+      invokeFire('rafiq_show_prayer_checkin', { payload }, 'windows_mgr');
     },
 
     hidePrayerCheckIn: () => {
-      void invoke('rafiq_hide_prayer_checkin').catch(() => undefined);
+      invokeFire('rafiq_hide_prayer_checkin', undefined, 'windows_mgr');
     },
 
     schedulePrayerCheckInReminder: (
       fireAtMs: number | null,
       payload: PrayerCheckInPayload | null
     ) => {
-      void invoke('rafiq_schedule_prayer_checkin', {
-        fireAtMs,
-        payload,
-      }).catch(() => undefined);
+      invokeFire('rafiq_schedule_prayer_checkin', { fireAtMs, payload }, 'windows_mgr');
     },
 
     scheduleNextLockDeadline: (lockAtMs: number | null) => {
-      void invoke('rafiq_schedule_next_lock', {
-        lockAtMs,
-      }).catch(() => undefined);
+      invokeFire('rafiq_schedule_next_lock', { lockAtMs }, 'windows_mgr');
     },
 
     respondPrayerCheckIn: (response: PrayerCheckInResponse) => {
-      void invoke('rafiq_respond_prayer_checkin', { response }).catch(() => undefined);
+      invokeFire('rafiq_respond_prayer_checkin', { response }, 'windows_mgr');
     },
 
     engageLock: () => {
-      void invoke('rafiq_engage_lock').catch(() => undefined);
+      invokeFire('rafiq_engage_lock', undefined, 'windows_mgr');
     },
 
     releaseLock: () => {
-      void invoke('rafiq_release_lock').catch(() => undefined);
+      invokeFire('rafiq_release_lock', undefined, 'windows_mgr');
     },
 
     updateTrayTooltip: (text: string) => {
-      void invoke('rafiq_update_tray_tooltip', { text }).catch(() => undefined);
+      invokeFire('rafiq_update_tray_tooltip', { text }, 'tray');
     },
 
     syncGadget: (payload: DesktopGadgetPayload) => {
-      void invoke('rafiq_sync_gadget', { payload }).catch(() => undefined);
+      invokeFire('rafiq_sync_gadget', { payload }, 'windows_mgr');
     },
 
     syncDesktopSettings: (opts: DesktopSettingsSync) => {
-      void invoke('rafiq_sync_desktop_settings', { opts }).catch(() => undefined);
+      invokeFire('rafiq_sync_desktop_settings', { opts }, 'settings');
     },
 
     openMainWindow: () => {
-      void invoke('rafiq_open_main_window').catch(() => undefined);
+      invokeFire('rafiq_open_main_window', undefined, 'windows_mgr');
     },
 
     onPrayerCheckInResponse: (cb) =>
@@ -233,6 +290,13 @@ export function initTauriDesktopBridge(): void {
 
     onDesktopFlagChanged: (cb) =>
       subscribeTauriEvent<Partial<DesktopSettingsSync>>('rafiq:desktop-flag-changed', cb),
+
+    onBackendError: (cb) => {
+      errorListeners.add(cb);
+      return () => {
+        errorListeners.delete(cb);
+      };
+    },
   };
 
   window.rafiqDesktop = bridge;

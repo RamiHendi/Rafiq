@@ -218,14 +218,27 @@
 
     <script>
       (async function () {
-        const invoke = (cmd, args) =>
-          window.__TAURI__?.core?.invoke
-            ? window.__TAURI__.core.invoke(cmd, args)
-            : Promise.resolve(null);
-        const listen = (ev, cb) =>
-          window.__TAURI__?.event?.listen
-            ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
-            : Promise.resolve(() => {});
+        const invoke = (cmd, args) => {
+          if (!window.__TAURI__?.core?.invoke) {
+            const err = new Error('Tauri core invoke unavailable in check-in overlay');
+            console.error('[Rafiq CheckIn]', cmd, err);
+            return Promise.reject(err);
+          }
+          return window.__TAURI__.core.invoke(cmd, args).catch((err) => {
+            console.error('[Rafiq CheckIn]', cmd, err);
+            throw err;
+          });
+        };
+        const listen = (ev, cb) => {
+          if (!window.__TAURI__?.event?.listen) {
+            console.error('[Rafiq CheckIn] Tauri event listen unavailable:', ev);
+            return Promise.resolve(() => {});
+          }
+          return window.__TAURI__.event.listen(ev, (e) => cb(e.payload)).catch((err) => {
+            console.error('[Rafiq CheckIn] listen failed:', ev, err);
+            return () => {};
+          });
+        };
 
         let activePayload = null;
 
@@ -274,28 +287,45 @@
           document.body.classList.add('visible');
         }
 
-        function sendAnswer(answer) {
+        async function sendAnswer(answer) {
           if (!activePayload) return;
           const payload = activePayload;
           activePayload = null;
-          document.body.classList.remove('visible');
-          void invoke('rafiq_respond_prayer_checkin', {
-            response: {
-              prayerId: payload.prayerId,
-              dateKey: payload.dateKey,
-              answer,
-            },
-          });
+          try {
+            await invoke('rafiq_respond_prayer_checkin', {
+              response: {
+                prayerId: payload.prayerId,
+                dateKey: payload.dateKey,
+                answer,
+              },
+            });
+            document.body.classList.remove('visible');
+          } catch (err) {
+            activePayload = payload;
+            const noteEl = document.getElementById('c-note');
+            if (noteEl) {
+              noteEl.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+              noteEl.style.color = '#f87171';
+            }
+          }
         }
 
-        document.getElementById('btn-yes').addEventListener('click', () => sendAnswer('prayed'));
-        document.getElementById('btn-no').addEventListener('click', () => sendAnswer('not-yet'));
+        document.getElementById('btn-yes').addEventListener('click', () => {
+          void sendAnswer('prayed');
+        });
+        document.getElementById('btn-no').addEventListener('click', () => {
+          void sendAnswer('not-yet');
+        });
 
         await listen('rafiq:prayer-checkin-data', applyCheckInData);
 
-        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'checkin' }).catch(() => null);
-        if (snapshot && typeof snapshot === 'object' && snapshot.data) {
-          applyCheckInData(snapshot.data);
+        try {
+          const snapshot = await invoke('rafiq_overlay_ready', { kind: 'checkin' });
+          if (snapshot && typeof snapshot === 'object' && snapshot.data) {
+            applyCheckInData(snapshot.data);
+          }
+        } catch (err) {
+          console.error('[Rafiq CheckIn] overlay_ready failed:', err);
         }
       })();
     </script>

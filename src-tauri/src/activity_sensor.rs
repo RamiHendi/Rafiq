@@ -1,4 +1,5 @@
 
+use crate::diagnostics::RafiqError;
 use serde::Serialize;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -25,18 +26,23 @@ fn now_ms() -> u64 {
 #[cfg(windows)]
 mod win_impl {
     use super::*;
+    use parking_lot::Mutex;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
+    use std::sync::OnceLock;
     use std::thread;
     use std::time::Duration;
     use windows::core::{w, PCWSTR, PWSTR};
     use windows::Win32::Foundation::{CloseHandle, MAX_PATH, RECT};
+    use windows::Win32::Graphics::Dwm::{
+        DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
+    };
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::System::Performance::{
         PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
-        PdhOpenQueryW, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE,
+        PdhOpenQueryW, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
     };
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -123,93 +129,201 @@ mod win_impl {
         "win64-shipping",
     ];
 
-    fn sample_gpu_3d_load_pct() -> f64 {
-        unsafe {
-            let mut query = std::mem::MaybeUninit::zeroed();
-            if PdhOpenQueryW(PCWSTR::null(), 0, query.as_mut_ptr()) != 0 {
-                return 0.0;
-            }
-            let query = query.assume_init();
-            let mut counter = std::mem::MaybeUninit::zeroed();
-            let add_status = PdhAddEnglishCounterW(
-                query,
-                w!("\\GPU Engine(*engtype_3D)\\Utilization Percentage"),
-                0,
-                counter.as_mut_ptr(),
-            );
-            if add_status != 0 {
-                let _ = PdhCloseQuery(query);
-                return 0.0;
-            }
-            let counter = counter.assume_init();
+    struct PdhGpuSampler {
+        query: PDH_HQUERY,
+        counter: PDH_HCOUNTER,
+    }
 
-            if PdhCollectQueryData(query) != 0 {
-                let _ = PdhCloseQuery(query);
-                return 0.0;
-            }
-            thread::sleep(Duration::from_millis(120));
-            if PdhCollectQueryData(query) != 0 {
-                let _ = PdhCloseQuery(query);
-                return 0.0;
-            }
+    unsafe impl Send for PdhGpuSampler {}
 
-            let mut buf_size: u32 = 0;
-            let mut item_count: u32 = 0;
-            let first = PdhGetFormattedCounterArrayW(
-                counter,
-                PDH_FMT_DOUBLE,
-                &mut buf_size,
-                &mut item_count,
-                None,
-            );
+    impl Drop for PdhGpuSampler {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = PdhCloseQuery(self.query);
+            }
+        }
+    }
+
+    impl PdhGpuSampler {
+        fn open() -> Result<Self, RafiqError> {
+            unsafe {
+                let mut query = std::mem::MaybeUninit::<PDH_HQUERY>::zeroed();
+                let open_status = PdhOpenQueryW(PCWSTR::null(), 0, query.as_mut_ptr());
+                if open_status != 0 {
+                    return Err(RafiqError::Pdh {
+                        context: "PdhOpenQueryW".into(),
+                        status: format!("0x{:08X}", open_status),
+                    });
+                }
+                let query = query.assume_init();
+                let mut counter = std::mem::MaybeUninit::<PDH_HCOUNTER>::zeroed();
+                let add_status = PdhAddEnglishCounterW(
+                    query,
+                    w!("\\GPU Engine(*engtype_3D)\\Utilization Percentage"),
+                    0,
+                    counter.as_mut_ptr(),
+                );
+                if add_status != 0 {
+                    let _ = PdhCloseQuery(query);
+                    return Err(RafiqError::Pdh {
+                        context: "PdhAddEnglishCounterW(GPU 3D)".into(),
+                        status: format!("0x{:08X}", add_status),
+                    });
+                }
+                let counter = counter.assume_init();
+                let warm_status = PdhCollectQueryData(query);
+                if warm_status != 0 {
+                    let _ = PdhCloseQuery(query);
+                    return Err(RafiqError::Pdh {
+                        context: "PdhCollectQueryData(warmup)".into(),
+                        status: format!("0x{:08X}", warm_status),
+                    });
+                }
+                thread::sleep(Duration::from_millis(120));
+                Ok(Self { query, counter })
+            }
+        }
+
+        fn sample(&mut self) -> Result<f64, RafiqError> {
             const PDH_MORE_DATA: u32 = 0x8000_07D2;
-            let mut total = 0.0f64;
+            const PDH_NO_DATA: u32 = 0x8000_07D5;
 
-            if (first == PDH_MORE_DATA || first == 0) && buf_size > 0 && item_count > 0 {
-                let mut raw = vec![0u8; buf_size as usize];
-                let items_ptr = raw.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
-                if PdhGetFormattedCounterArrayW(
-                    counter,
+            unsafe {
+                let collect_status = PdhCollectQueryData(self.query);
+                if collect_status != 0 {
+                    return Err(RafiqError::Pdh {
+                        context: "PdhCollectQueryData".into(),
+                        status: format!("0x{:08X}", collect_status),
+                    });
+                }
+
+                let mut buf_size: u32 = 0;
+                let mut item_count: u32 = 0;
+                let first = PdhGetFormattedCounterArrayW(
+                    self.counter,
+                    PDH_FMT_DOUBLE,
+                    &mut buf_size,
+                    &mut item_count,
+                    None,
+                );
+                if first == PDH_NO_DATA || buf_size == 0 || item_count == 0 {
+                    return Ok(0.0);
+                }
+                if first != PDH_MORE_DATA && first != 0 {
+                    return Err(RafiqError::Pdh {
+                        context: "PdhGetFormattedCounterArrayW(size)".into(),
+                        status: format!("0x{:08X}", first),
+                    });
+                }
+
+                let aligned_u64_len = ((buf_size as usize) + 7) / 8;
+                let mut aligned_buf = vec![0u64; aligned_u64_len.max(1)];
+                let items_ptr = aligned_buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
+                let second = PdhGetFormattedCounterArrayW(
+                    self.counter,
                     PDH_FMT_DOUBLE,
                     &mut buf_size,
                     &mut item_count,
                     Some(items_ptr),
-                ) == 0
-                {
-                    let slice = std::slice::from_raw_parts(items_ptr, item_count as usize);
-                    for item in slice {
-                        if item.FmtValue.CStatus == 0 {
-                            let v = item.FmtValue.Anonymous.doubleValue;
-                            if v.is_finite() && v > 0.0 {
-                                total += v;
-                            }
+                );
+                if second != 0 {
+                    return Err(RafiqError::Pdh {
+                        context: "PdhGetFormattedCounterArrayW(data)".into(),
+                        status: format!("0x{:08X}", second),
+                    });
+                }
+
+                let required_bytes =
+                    (item_count as usize).saturating_mul(std::mem::size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>());
+                if required_bytes > aligned_buf.len().saturating_mul(8) {
+                    return Err(RafiqError::Pdh {
+                        context: "PdhGetFormattedCounterArrayW(bounds)".into(),
+                        status: "BUFFER_OVERFLOW".into(),
+                    });
+                }
+
+                let mut total = 0.0f64;
+                let slice = std::slice::from_raw_parts(items_ptr, item_count as usize);
+                for item in slice {
+                    if item.FmtValue.CStatus == 0 {
+                        let v = item.FmtValue.Anonymous.doubleValue;
+                        if v.is_finite() && v > 0.0 {
+                            total += v;
                         }
                     }
                 }
+                Ok(total.clamp(0.0, 100.0))
             }
-
-            let _ = PdhCloseQuery(query);
-            total.clamp(0.0, 100.0)
         }
     }
 
-    pub fn detect(gpu_threshold: f64) -> DetectedActivityState {
+    static GPU_SAMPLER: OnceLock<Mutex<Option<PdhGpuSampler>>> = OnceLock::new();
+
+    fn sample_gpu_3d_load_pct() -> Result<f64, RafiqError> {
+        let mutex = GPU_SAMPLER.get_or_init(|| Mutex::new(None));
+        let mut guard = mutex.lock();
+        if guard.is_none() {
+            *guard = Some(PdhGpuSampler::open()?);
+        }
+        if let Some(ref mut sampler) = *guard {
+            match sampler.sample() {
+                Ok(pct) => Ok(pct),
+                Err(_) => {
+                    *guard = None;
+                    let mut fresh = PdhGpuSampler::open()?;
+                    let pct = fresh.sample()?;
+                    *guard = Some(fresh);
+                    Ok(pct)
+                }
+            }
+        } else {
+            Ok(0.0)
+        }
+    }
+
+    pub fn detect(gpu_threshold: f64) -> Result<(DetectedActivityState, Option<RafiqError>), RafiqError> {
         let checked_at = now_ms();
         let threshold = gpu_threshold.clamp(5.0, 95.0);
 
         unsafe {
             let hwnd = GetForegroundWindow();
             if hwnd.0.is_null() {
-                return DetectedActivityState {
-                    active: false,
-                    category: "none".into(),
-                    app_name: String::new(),
-                    window_title: String::new(),
-                    is_fullscreen: false,
-                    gpu_load_pct: 0.0,
-                    reason: String::new(),
-                    checked_at,
-                };
+                return Ok((
+                    DetectedActivityState {
+                        active: false,
+                        category: "none".into(),
+                        app_name: String::new(),
+                        window_title: String::new(),
+                        is_fullscreen: false,
+                        gpu_load_pct: 0.0,
+                        reason: String::new(),
+                        checked_at,
+                    },
+                    None,
+                ));
+            }
+
+            let mut cloaked: u32 = 0;
+            let _ = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut u32 as *mut std::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            if cloaked != 0 {
+                return Ok((
+                    DetectedActivityState {
+                        active: false,
+                        category: "none".into(),
+                        app_name: String::new(),
+                        window_title: String::new(),
+                        is_fullscreen: false,
+                        gpu_load_pct: 0.0,
+                        reason: "cloaked".into(),
+                        checked_at,
+                    },
+                    None,
+                ));
             }
 
             let mut title_buf = [0u16; 512];
@@ -258,21 +372,33 @@ mod win_impl {
             let proc_lower = proc_name.to_ascii_lowercase();
             let title_lower = window_title.to_ascii_lowercase();
             if SHELL_PROCESSES.contains(&proc_lower.as_str()) {
-                return DetectedActivityState {
-                    active: false,
-                    category: "none".into(),
-                    app_name: proc_name,
-                    window_title,
-                    is_fullscreen: false,
-                    gpu_load_pct: 0.0,
-                    reason: "shell".into(),
-                    checked_at,
-                };
+                return Ok((
+                    DetectedActivityState {
+                        active: false,
+                        category: "none".into(),
+                        app_name: proc_name,
+                        window_title,
+                        is_fullscreen: false,
+                        gpu_load_pct: 0.0,
+                        reason: "shell".into(),
+                        checked_at,
+                    },
+                    None,
+                ));
             }
 
             let mut win_rect = RECT::default();
+            let got_bounds = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_EXTENDED_FRAME_BOUNDS,
+                &mut win_rect as *mut RECT as *mut std::ffi::c_void,
+                std::mem::size_of::<RECT>() as u32,
+            )
+            .is_ok()
+                || GetWindowRect(hwnd, &mut win_rect).is_ok();
+
             let mut is_fullscreen = false;
-            if GetWindowRect(hwnd, &mut win_rect).is_ok() {
+            if got_bounds {
                 let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
                 let mut info = MONITORINFO {
                     cbSize: std::mem::size_of::<MONITORINFO>() as u32,
@@ -286,7 +412,11 @@ mod win_impl {
                 }
             }
 
-            let gpu_load_pct = (sample_gpu_3d_load_pct() * 10.0).round() / 10.0;
+            let (raw_gpu, gpu_err) = match sample_gpu_3d_load_pct() {
+                Ok(v) => (v, None),
+                Err(e) => (0.0, Some(e)),
+            };
+            let gpu_load_pct = (raw_gpu * 10.0).round() / 10.0;
 
             let is_render = RENDER_PROCESSES.iter().any(|k| proc_lower.contains(k));
             let is_movie = MOVIE_PROCESSES.iter().any(|k| proc_lower.contains(k))
@@ -298,37 +428,43 @@ mod win_impl {
                         || title_lower.contains("twitch")));
             let is_known_game = GAME_KEYWORDS.iter().any(|k| proc_lower.contains(k));
 
-            let (active, category, reason) = if is_render && (gpu_load_pct >= threshold || is_fullscreen) {
-                (true, "render", "Active 3D / video render workload")
-            } else if is_movie && is_fullscreen {
-                (true, "movie", "Fullscreen video playback")
-            } else if is_known_game || (is_fullscreen && gpu_load_pct >= threshold) {
-                (true, "game", "Fullscreen or GPU-intensive game session")
-            } else if gpu_load_pct >= (threshold + 18.0).min(85.0) {
-                (true, "render", "High 3D GPU load detected")
-            } else {
-                (false, "none", "")
-            };
-
-            DetectedActivityState {
-                active,
-                category: category.into(),
-                app_name: if proc_name.is_empty() {
-                    window_title.clone()
+            let (active, category, reason) =
+                if is_render && (gpu_load_pct >= threshold || is_fullscreen) {
+                    (true, "render", "Active 3D / video render workload")
+                } else if is_movie && is_fullscreen {
+                    (true, "movie", "Fullscreen video playback")
+                } else if is_known_game || (is_fullscreen && gpu_load_pct >= threshold) {
+                    (true, "game", "Fullscreen or GPU-intensive game session")
+                } else if gpu_load_pct >= (threshold + 18.0).min(85.0) {
+                    (true, "render", "High 3D GPU load detected")
                 } else {
-                    proc_name
+                    (false, "none", "")
+                };
+
+            Ok((
+                DetectedActivityState {
+                    active,
+                    category: category.into(),
+                    app_name: if proc_name.is_empty() {
+                        window_title.clone()
+                    } else {
+                        proc_name
+                    },
+                    window_title,
+                    is_fullscreen,
+                    gpu_load_pct,
+                    reason: reason.into(),
+                    checked_at,
                 },
-                window_title,
-                is_fullscreen,
-                gpu_load_pct,
-                reason: reason.into(),
-                checked_at,
-            }
+                gpu_err,
+            ))
         }
     }
 }
 
-pub fn get_system_activity(gpu_threshold: f64) -> DetectedActivityState {
+pub fn get_system_activity(
+    gpu_threshold: f64,
+) -> Result<(DetectedActivityState, Option<RafiqError>), RafiqError> {
     #[cfg(windows)]
     {
         win_impl::detect(gpu_threshold)
@@ -336,15 +472,18 @@ pub fn get_system_activity(gpu_threshold: f64) -> DetectedActivityState {
     #[cfg(not(windows))]
     {
         let _ = gpu_threshold;
-        DetectedActivityState {
-            active: false,
-            category: "none".into(),
-            app_name: String::new(),
-            window_title: String::new(),
-            is_fullscreen: false,
-            gpu_load_pct: 0.0,
-            reason: String::new(),
-            checked_at: now_ms(),
-        }
+        Ok((
+            DetectedActivityState {
+                active: false,
+                category: "none".into(),
+                app_name: String::new(),
+                window_title: String::new(),
+                is_fullscreen: false,
+                gpu_load_pct: 0.0,
+                reason: String::new(),
+                checked_at: now_ms(),
+            },
+            None,
+        ))
     }
 }

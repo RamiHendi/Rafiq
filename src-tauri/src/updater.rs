@@ -1,5 +1,8 @@
 
+use crate::diagnostics::{DiagnosticsStore, RafiqError};
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +19,8 @@ pub struct UpdateCheckResult {
     pub release_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub github_repo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -25,6 +30,21 @@ struct GithubReleaseApi {
     html_url: Option<String>,
     draft: Option<bool>,
     prerelease: Option<bool>,
+}
+
+static SHARED_HTTP_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+
+fn http_client() -> Result<&'static reqwest::Client, String> {
+    SHARED_HTTP_CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(8))
+                .user_agent(concat!("Rafiq/", env!("CARGO_PKG_VERSION")))
+                .build()
+                .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(|e| e.clone())
 }
 
 pub fn normalize_version(raw: &str) -> String {
@@ -73,10 +93,29 @@ pub fn is_valid_github_repo(repo: &str) -> bool {
     })
 }
 
+fn update_error(
+    current_version: String,
+    repo: Option<String>,
+    err: String,
+) -> UpdateCheckResult {
+    UpdateCheckResult {
+        ok: false,
+        current_version,
+        latest_version: None,
+        has_update: None,
+        release_url: None,
+        release_name: None,
+        github_repo: repo,
+        error: Some(err),
+    }
+}
+
 pub async fn check_github_updates(
     current_version: String,
     default_repo: String,
     repo_override: Option<String>,
+    diagnostics: &DiagnosticsStore,
+    _app: Option<&AppHandle>,
 ) -> UpdateCheckResult {
     let repo = repo_override
         .map(|s| s.trim().to_string())
@@ -84,100 +123,73 @@ pub async fn check_github_updates(
         .unwrap_or(default_repo);
 
     if !is_valid_github_repo(&repo) {
-        return UpdateCheckResult {
-            ok: false,
-            current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: None,
+        let msg = if repo.is_empty() {
+            "GitHub repository not configured".to_string()
+        } else {
+            format!("Invalid GitHub repository format: '{}'", repo)
         };
+        diagnostics.record_info("updater", "check_github_updates", &msg);
+        return update_error(current_version, None, msg);
     }
 
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(8))
-        .user_agent(format!("Rafiq/{}", current_version))
-        .build()
-    {
+    let client = match http_client() {
         Ok(c) => c,
-        Err(_) => {
-            return UpdateCheckResult {
-                ok: false,
-                current_version,
-                latest_version: None,
-                has_update: None,
-                release_url: None,
-                release_name: None,
-                github_repo: Some(repo),
-            };
+        Err(e) => {
+            diagnostics.record_error(
+                None,
+                "updater",
+                "http_client",
+                format!("HTTP client initialization failed: {}", e),
+                None,
+            );
+            return update_error(current_version, Some(repo), e);
         }
     };
 
     let url = format!("https://api.github.com/repos/{}/releases/latest", repo);
-    let Ok(resp) = client
+    let resp = match client
         .get(&url)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-    else {
-        return UpdateCheckResult {
-            ok: false,
-            current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: Some(repo),
-        };
+    {
+        Ok(r) => r,
+        Err(e) => {
+            let msg = format!("GitHub release request failed: {}", e);
+            diagnostics.record_info("updater", "check_github_updates", &msg);
+            return update_error(current_version, Some(repo), msg);
+        }
     };
 
     if !resp.status().is_success() {
-        return UpdateCheckResult {
-            ok: false,
-            current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: Some(repo),
-        };
+        let msg = format!("GitHub Releases API returned HTTP {}", resp.status().as_u16());
+        diagnostics.record_info("updater", "check_github_updates", &msg);
+        return update_error(current_version, Some(repo), msg);
     }
 
-    let Ok(data) = resp.json::<GithubReleaseApi>().await else {
-        return UpdateCheckResult {
-            ok: false,
-            current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: Some(repo),
-        };
+    let data = match resp.json::<GithubReleaseApi>().await {
+        Ok(d) => d,
+        Err(e) => {
+            let msg = format!("GitHub Releases JSON parse failed: {}", e);
+            diagnostics.record_error(None, "updater", "parse_release", &msg, None);
+            return update_error(current_version, Some(repo), msg);
+        }
     };
 
     if data.draft.unwrap_or(false) || data.prerelease.unwrap_or(false) {
-        return UpdateCheckResult {
-            ok: false,
+        return update_error(
             current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: Some(repo),
-        };
+            Some(repo),
+            "Latest release is marked draft or prerelease".into(),
+        );
     }
 
     let Some(tag_name) = data.tag_name else {
-        return UpdateCheckResult {
-            ok: false,
+        return update_error(
             current_version,
-            latest_version: None,
-            has_update: None,
-            release_url: None,
-            release_name: None,
-            github_repo: Some(repo),
-        };
+            Some(repo),
+            "GitHub release payload missing tag_name".into(),
+        );
     };
 
     let latest_version = normalize_version(&tag_name);
@@ -196,13 +208,19 @@ pub async fn check_github_updates(
         release_url: Some(release_url),
         release_name: Some(data.name.unwrap_or(tag_name)),
         github_repo: Some(repo),
+        error: None,
     }
 }
 
-pub fn open_https_url(url: &str) -> bool {
+pub fn open_https_url(url: &str) -> Result<bool, RafiqError> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://") {
-        return false;
+    if !trimmed.starts_with("https://")
+        || trimmed.chars().any(|c| c.is_control() || c == '"')
+    {
+        return Err(RafiqError::InvalidInput {
+            context: "open_https_url".into(),
+            message: "Only well-formed HTTPS URLs are permitted".into(),
+        });
     }
     #[cfg(windows)]
     {
@@ -221,11 +239,20 @@ pub fn open_https_url(url: &str) -> bool {
                 PCWSTR::null(),
                 SW_SHOWNORMAL,
             );
-            (res.0 as isize) > 32
+            let code = res.0 as isize;
+            if code > 32 {
+                Ok(true)
+            } else {
+                Err(RafiqError::Win32 {
+                    context: "ShellExecuteW".into(),
+                    code: format!("SE_{}", code),
+                    message: format!("ShellExecuteW failed with code {}", code),
+                })
+            }
         }
     }
     #[cfg(not(windows))]
     {
-        false
+        Ok(false)
     }
 }

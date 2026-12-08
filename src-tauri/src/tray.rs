@@ -13,7 +13,7 @@ use tauri::{
 pub const TRAY_ID: &str = "rafiq-main-tray";
 
 pub fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<Wry>> {
-    let flags = state.flags.lock().unwrap().clone();
+    let flags = state.flags.lock().clone();
     let labels = &flags.tray_labels;
 
     let open_item = MenuItem::with_id(app, "open_app", &labels.open_app, true, None::<&str>)?;
@@ -35,22 +35,63 @@ pub fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<
         .build()
 }
 
-pub fn refresh_tray_menu(app: &AppHandle) {
+pub fn refresh_tray_menu(app: &AppHandle) -> Result<(), String> {
     let app_clone = app.clone();
-    let _ = app.run_on_main_thread(move || {
+    app.run_on_main_thread(move || {
         let state = app_clone.state::<AppState>();
-        if let Some(tray) = app_clone.tray_by_id(TRAY_ID) {
-            if let Ok(menu) = build_tray_menu(&app_clone, &state) {
-                let _ = tray.set_menu(Some(menu));
+        let Some(tray) = app_clone.tray_by_id(TRAY_ID) else {
+            state.diagnostics.record_error(
+                Some(&app_clone),
+                "tray",
+                "refresh_tray_menu",
+                "Tray icon handle not found",
+                None,
+            );
+            return;
+        };
+        match build_tray_menu(&app_clone, &state) {
+            Ok(menu) => {
+                if let Err(err) = tray.set_menu(Some(menu)) {
+                    state.diagnostics.record_error(
+                        Some(&app_clone),
+                        "tray",
+                        "set_menu",
+                        err.to_string(),
+                        None,
+                    );
+                }
+            }
+            Err(err) => {
+                state.diagnostics.record_error(
+                    Some(&app_clone),
+                    "tray",
+                    "build_tray_menu",
+                    err.to_string(),
+                    None,
+                );
             }
         }
-    });
+    })
+    .map_err(|e| e.to_string())
 }
 
-pub fn update_tooltip(app: &AppHandle, text: &str) {
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_tooltip(Some(text));
-    }
+pub fn update_tooltip(app: &AppHandle, text: String) -> Result<(), String> {
+    let app_clone = app.clone();
+    app.run_on_main_thread(move || {
+        let state = app_clone.state::<AppState>();
+        if let Some(tray) = app_clone.tray_by_id(TRAY_ID) {
+            if let Err(err) = tray.set_tooltip(Some(text.as_str())) {
+                state.diagnostics.record_error(
+                    Some(&app_clone),
+                    "tray",
+                    "set_tooltip",
+                    err.to_string(),
+                    None,
+                );
+            }
+        }
+    })
+    .map_err(|e| e.to_string())
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -67,51 +108,123 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             let state = app.state::<AppState>();
             match event.id.as_ref() {
                 "open_app" => {
-                    windows_mgr::show_main_window(app);
+                    if let Err(err) = windows_mgr::show_main_window(app) {
+                        state.diagnostics.record_error(
+                            Some(app),
+                            "tray",
+                            "open_app",
+                            err,
+                            None,
+                        );
+                    }
                 }
                 "toggle_gadget" => {
                     let next_val = {
-                        let mut flags = state.flags.lock().unwrap();
+                        let mut flags = state.flags.lock();
                         flags.top_center_gadget_enabled = !flags.top_center_gadget_enabled;
                         let v = flags.top_center_gadget_enabled;
-                        state.save_flags(&flags);
+                        if let Err(err) = state.save_flags(&flags) {
+                            state.diagnostics.record_rafiq_error(
+                                Some(app),
+                                "tray",
+                                "save_flags",
+                                &err,
+                            );
+                        }
                         v
                     };
                     let app_clone = app.clone();
                     std::thread::spawn(move || {
-                        if next_val {
-                            windows_mgr::ensure_gadget_window(&app_clone);
+                        let res = if next_val {
+                            windows_mgr::ensure_gadget_window(&app_clone)
                         } else {
-                            windows_mgr::hide_gadget_window(&app_clone);
+                            windows_mgr::hide_gadget_window(&app_clone)
+                        };
+                        if let Err(err) = res {
+                            let st = app_clone.state::<AppState>();
+                            st.diagnostics.record_error(
+                                Some(&app_clone),
+                                "tray",
+                                "toggle_gadget",
+                                err,
+                                None,
+                            );
                         }
                     });
-                    refresh_tray_menu(app);
-                    let _ = app.emit(
+                    if let Err(err) = refresh_tray_menu(app) {
+                        state.diagnostics.record_error(
+                            Some(app),
+                            "tray",
+                            "refresh_tray_menu",
+                            err,
+                            None,
+                        );
+                    }
+                    if let Err(err) = app.emit(
                         "rafiq:desktop-flag-changed",
                         serde_json::json!({ "topCenterGadgetEnabled": next_val }),
-                    );
+                    ) {
+                        state.diagnostics.record_error(
+                            Some(app),
+                            "tray",
+                            "emit_gadget_flag",
+                            err.to_string(),
+                            None,
+                        );
+                    }
                 }
                 "toggle_startup" => {
                     let next_val = {
-                        let mut flags = state.flags.lock().unwrap();
+                        let mut flags = state.flags.lock();
                         flags.launch_at_windows_startup = !flags.launch_at_windows_startup;
                         let v = flags.launch_at_windows_startup;
-                        state.save_flags(&flags);
+                        if let Err(err) = state.save_flags(&flags) {
+                            state.diagnostics.record_rafiq_error(
+                                Some(app),
+                                "tray",
+                                "save_flags",
+                                &err,
+                            );
+                        }
                         v
                     };
-                    autostart::set_windows_startup(next_val, state.is_portable);
-                    refresh_tray_menu(app);
-                    let _ = app.emit(
+                    if let Err(err) = autostart::set_windows_startup(next_val, state.is_portable) {
+                        state.diagnostics.record_rafiq_error(
+                            Some(app),
+                            "autostart",
+                            "tray_toggle_startup",
+                            &err,
+                        );
+                    }
+                    if let Err(err) = refresh_tray_menu(app) {
+                        state.diagnostics.record_error(
+                            Some(app),
+                            "tray",
+                            "refresh_tray_menu",
+                            err,
+                            None,
+                        );
+                    }
+                    if let Err(err) = app.emit(
                         "rafiq:desktop-flag-changed",
                         serde_json::json!({ "launchAtWindowsStartup": next_val }),
-                    );
+                    ) {
+                        state.diagnostics.record_error(
+                            Some(app),
+                            "tray",
+                            "emit_startup_flag",
+                            err.to_string(),
+                            None,
+                        );
+                    }
                 }
                 "quit_app" => {
                     state.is_quitting.store(true, Ordering::SeqCst);
+                    windows_mgr::clear_lock_execution_state();
                     let app_clone = app.clone();
                     std::thread::spawn(move || {
                         let st = app_clone.state::<AppState>();
-                        crate::audio_mixer::restore_external_apps(&st);
+                        let _ = crate::audio_mixer::restore_external_apps(&st, None);
                         app_clone.exit(0);
                     });
                 }
@@ -125,7 +238,11 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                windows_mgr::show_main_window(tray.app_handle());
+                let app = tray.app_handle();
+                if let Err(err) = windows_mgr::show_main_window(app) {
+                    let st = app.state::<AppState>();
+                    st.diagnostics.record_error(Some(app), "tray", "left_click", err, None);
+                }
             }
         })
         .build(app)?;

@@ -39,6 +39,7 @@ export interface DesktopSettingsSync {
   coverAllMonitorsWindows: boolean;
   startMinimizedToTray: boolean;
   pauseMediaBeforeLockAndAzan: boolean;
+  theme?: 'light' | 'dark';
   language?: AppLanguage;
   dir?: 'ltr' | 'rtl';
   trayLabels?: DesktopTrayLabels;
@@ -54,6 +55,7 @@ export interface WindowsLocationResult {
   timezone?: string;
   source?: 'windows-location-service' | 'network-fallback';
   error?: 'PERMISSION_DENIED' | 'DISABLED' | 'UNAVAILABLE';
+  errorDetail?: string;
 }
 
 export interface MediaPauseResult {
@@ -61,6 +63,7 @@ export interface MediaPauseResult {
   apps: string[];
   mutedCount?: number;
   mutedApps?: string[];
+  errors?: string[];
 }
 
 export interface UpdateCheckResult {
@@ -71,6 +74,21 @@ export interface UpdateCheckResult {
   releaseUrl?: string;
   releaseName?: string;
   githubRepo?: string;
+  error?: string;
+}
+
+export interface DesktopBackendError {
+  timestamp: string;
+  level: string;
+  subsystem: string;
+  operation: string;
+  message: string;
+  code?: string;
+}
+
+export interface DesktopDiagnosticsSnapshot {
+  logPath: string;
+  recentErrors: DesktopBackendError[];
 }
 
 export interface RafiqDesktopBridge {
@@ -78,6 +96,7 @@ export interface RafiqDesktopBridge {
   runtime: 'tauri-rust';
   getInitialSettings: () => Promise<Partial<AppSettings> | null>;
   getAppInfo?: () => Promise<{ version: string; githubRepo: string; isPortable?: boolean }>;
+  getDiagnostics?: () => Promise<DesktopDiagnosticsSnapshot>;
   checkForUpdates?: (repoOverride?: string) => Promise<UpdateCheckResult>;
   openExternalUrl?: (url: string) => Promise<boolean>;
   restartApp?: (language?: AppLanguage, trayLabels?: DesktopTrayLabels) => Promise<boolean>;
@@ -110,6 +129,7 @@ export interface RafiqDesktopBridge {
   onDesktopFlagChanged: (
     cb: (patch: Partial<DesktopSettingsSync>) => void
   ) => () => void;
+  onBackendError?: (cb: (err: DesktopBackendError) => void) => () => void;
 }
 
 declare global {

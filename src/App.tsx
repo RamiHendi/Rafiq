@@ -58,7 +58,7 @@ import {
   PrayerCheckInPayload,
   PrayerLogRecord,
 } from './types/prayer';
-import './types/desktopBridge';
+import { DesktopBackendError } from './types/desktopBridge';
 import { azanAudioEngine, AzanPlaybackSnapshot } from './utils/azanAudioEngine';
 import { APP_VERSION, checkGitHubReleaseUpdate, GitHubUpdateInfo } from './utils/updateChecker';
 import {
@@ -335,6 +335,7 @@ export default function App() {
   const [downloadingWindowsPackage, setDownloadingWindowsPackage] = useState<boolean>(false);
   const [availableUpdate, setAvailableUpdate] = useState<GitHubUpdateInfo | null>(null);
   const [currentAppVersion, setCurrentAppVersion] = useState<string>(APP_VERSION);
+  const [desktopError, setDesktopError] = useState<DesktopBackendError | null>(null);
 
   const dismissedScheduledKeysRef = useRef<Set<string>>(new Set());
   const earlyAlertedKeysRef = useRef<Set<string>>(new Set());
@@ -380,6 +381,7 @@ export default function App() {
           pauseMediaBeforeLockAndAzan: settings.lock.pauseMediaBeforeLockAndAzan,
           language: nextLang,
           dir: nextDir,
+          theme: settings.theme,
           trayLabels: nextTrayLabels,
         });
         if (bridge.restartApp) {
@@ -395,6 +397,7 @@ export default function App() {
       settings.lock.pauseMediaBeforeLockAndAzan,
       settings.lock.startMinimizedToTray,
       settings.lock.topCenterGadgetEnabled,
+      settings.theme,
     ]
   );
 
@@ -666,7 +669,9 @@ export default function App() {
         window.rafiqDesktop?.isDesktop &&
         window.rafiqDesktop.pauseExternalMedia
       ) {
-        const pausePromise = window.rafiqDesktop.pauseExternalMedia().catch(() => undefined);
+        const pausePromise = window.rafiqDesktop.pauseExternalMedia().catch((err) => {
+          console.error('[Rafiq] External media pause failed:', err);
+        });
         const waitCap = new Promise<void>((resolve) => {
           window.setTimeout(resolve, 2500);
         });
@@ -1178,6 +1183,10 @@ export default function App() {
     const bridge = window.rafiqDesktop;
     if (!bridge?.isDesktop) return;
 
+    const unsubBackendError = bridge.onBackendError?.((err) => {
+      setDesktopError(err);
+    });
+
     bridge
       .getAppInfo?.()
       .then((info) => {
@@ -1185,7 +1194,9 @@ export default function App() {
           setCurrentAppVersion(info.version);
         }
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        console.error('[Rafiq] Failed to read desktop app info:', err);
+      });
 
     if (!localStorage.getItem(SETTINGS_STORAGE_KEY)) {
       bridge
@@ -1195,8 +1206,8 @@ export default function App() {
             setSettings(mergeSettingsWithDefaults(initial));
           }
         })
-        .catch(() => {
-
+        .catch((err) => {
+          console.error('[Rafiq] Failed to load initial desktop settings:', err);
         })
         .finally(() => {
           if (!bridge.detectWindowsLocation) return;
@@ -1239,8 +1250,8 @@ export default function App() {
                 method: nearest ? nearest.recommendedMethod : prev.method,
               }));
             })
-            .catch(() => {
-
+            .catch((err) => {
+              console.error('[Rafiq] Initial Windows location lookup failed:', err);
             });
         });
     }
@@ -1262,6 +1273,7 @@ export default function App() {
 
     return () => {
       unsubFlags();
+      unsubBackendError?.();
     };
   }, []);
 
@@ -1277,6 +1289,7 @@ export default function App() {
       pauseMediaBeforeLockAndAzan: settings.lock.pauseMediaBeforeLockAndAzan,
       language: activeLanguage,
       dir: isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr',
+      theme: settings.theme,
       trayLabels: buildTrayLabelsForLanguage(activeLanguage),
     });
   }, [
@@ -1286,6 +1299,7 @@ export default function App() {
     settings.lock.pauseMediaBeforeLockAndAzan,
     settings.lock.startMinimizedToTray,
     settings.lock.topCenterGadgetEnabled,
+    settings.theme,
   ]);
 
   const earlyCheckpoints = useMemo(
@@ -1335,7 +1349,9 @@ export default function App() {
             setDetectedActivity(res);
           }
         })
-        .catch(() => undefined)
+        .catch((err) => {
+          console.error('[Rafiq] System activity sensor failed:', err);
+        })
         .finally(() => {
           inFlight = false;
         });
@@ -1596,6 +1612,29 @@ export default function App() {
           />
 
           <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
+            {desktopError && (
+              <div
+                role="alert"
+                dir="ltr"
+                className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-100"
+              >
+                <div className="min-w-0 flex-1 break-words">
+                  <span className="font-mono font-semibold">
+                    [{desktopError.subsystem}:{desktopError.operation}]
+                    {desktopError.code ? ` (${desktopError.code})` : ''}
+                  </span>{' '}
+                  <span>{desktopError.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDesktopError(null)}
+                  aria-label="Dismiss error"
+                  className="shrink-0 rounded-md px-2 py-0.5 font-semibold text-rose-700 hover:bg-rose-200/70 dark:text-rose-200 dark:hover:bg-rose-800/60"
+                >
+                  ×
+                </button>
+              </div>
+            )}
             {activeSection === 'schedule' && (
               <ScheduleView
                 now={now}

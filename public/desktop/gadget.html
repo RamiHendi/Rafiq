@@ -301,14 +301,27 @@
 
     <script>
       (async function () {
-        const invoke = (cmd, args) =>
-          window.__TAURI__?.core?.invoke
-            ? window.__TAURI__.core.invoke(cmd, args)
-            : Promise.resolve(null);
-        const listen = (ev, cb) =>
-          window.__TAURI__?.event?.listen
-            ? window.__TAURI__.event.listen(ev, (e) => cb(e.payload))
-            : Promise.resolve(() => {});
+        const invoke = (cmd, args) => {
+          if (!window.__TAURI__?.core?.invoke) {
+            const err = new Error('Tauri core invoke unavailable in gadget overlay');
+            console.error('[Rafiq Gadget]', cmd, err);
+            return Promise.reject(err);
+          }
+          return window.__TAURI__.core.invoke(cmd, args).catch((err) => {
+            console.error('[Rafiq Gadget]', cmd, err);
+            throw err;
+          });
+        };
+        const listen = (ev, cb) => {
+          if (!window.__TAURI__?.event?.listen) {
+            console.error('[Rafiq Gadget] Tauri event listen unavailable:', ev);
+            return Promise.resolve(() => {});
+          }
+          return window.__TAURI__.event.listen(ev, (e) => cb(e.payload)).catch((err) => {
+            console.error('[Rafiq Gadget] listen failed:', ev, err);
+            return () => {};
+          });
+        };
 
         let activeLang = 'default';
         const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -406,11 +419,15 @@
           listen('rafiq:gadget-alert', applyGadgetAlert),
         ]);
 
-        const snapshot = await invoke('rafiq_overlay_ready', { kind: 'gadget' }).catch(() => null);
-        if (snapshot && typeof snapshot === 'object') {
-          if (snapshot.data) applyGadgetData(snapshot.data);
-          if (snapshot.alert) applyGadgetAlert(snapshot.alert);
-          applyGadgetState({ expanded: Boolean(snapshot.expanded || snapshot.alert) });
+        try {
+          const snapshot = await invoke('rafiq_overlay_ready', { kind: 'gadget' });
+          if (snapshot && typeof snapshot === 'object') {
+            if (snapshot.data) applyGadgetData(snapshot.data);
+            if (snapshot.alert) applyGadgetAlert(snapshot.alert);
+            applyGadgetState({ expanded: Boolean(snapshot.expanded || snapshot.alert) });
+          }
+        } catch (err) {
+          console.error('[Rafiq Gadget] overlay_ready failed:', err);
         }
       })();
     </script>

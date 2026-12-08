@@ -36,12 +36,15 @@ pub fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<
 }
 
 pub fn refresh_tray_menu(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        if let Ok(menu) = build_tray_menu(app, &state) {
-            let _ = tray.set_menu(Some(menu));
+    let app_clone = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let state = app_clone.state::<AppState>();
+        if let Some(tray) = app_clone.tray_by_id(TRAY_ID) {
+            if let Ok(menu) = build_tray_menu(&app_clone, &state) {
+                let _ = tray.set_menu(Some(menu));
+            }
         }
-    }
+    });
 }
 
 pub fn update_tooltip(app: &AppHandle, text: &str) {
@@ -74,11 +77,14 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                         state.save_flags(&flags);
                         v
                     };
-                    if next_val {
-                        windows_mgr::ensure_gadget_window(app);
-                    } else {
-                        windows_mgr::destroy_gadget_window(app);
-                    }
+                    let app_clone = app.clone();
+                    std::thread::spawn(move || {
+                        if next_val {
+                            windows_mgr::ensure_gadget_window(&app_clone);
+                        } else {
+                            windows_mgr::hide_gadget_window(&app_clone);
+                        }
+                    });
                     refresh_tray_menu(app);
                     let _ = app.emit(
                         "rafiq:desktop-flag-changed",
@@ -102,8 +108,12 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 "quit_app" => {
                     state.is_quitting.store(true, Ordering::SeqCst);
-                    crate::audio_mixer::restore_external_apps(&state);
-                    app.exit(0);
+                    let app_clone = app.clone();
+                    std::thread::spawn(move || {
+                        let st = app_clone.state::<AppState>();
+                        crate::audio_mixer::restore_external_apps(&st);
+                        app_clone.exit(0);
+                    });
                 }
                 _ => {}
             }

@@ -348,6 +348,7 @@ export default function App() {
   const lastUpdateCheckAtRef = useRef<number>(0);
   const pendingCheckInRef = useRef<PendingPrayerCheckIn | null>(pendingCheckIn);
   const prayerLogRef = useRef<PrayerLogRecord>(prayerLog);
+  const wasCheckInOpenRef = useRef<boolean>(false);
   const isDesktopApp =
     typeof window !== 'undefined' && Boolean(window.rafiqDesktop?.isDesktop);
 
@@ -589,6 +590,7 @@ export default function App() {
   const isRamadanActive = useMemo(() => getHijriParts(todaySchedule.date).month === 9, [todaySchedule.date]);
 
   const enterFullscreenSafe = useCallback(() => {
+    if (window.rafiqDesktop?.isDesktop) return;
     if (!settings.lock.enterBrowserFullscreen) return;
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {
@@ -846,43 +848,46 @@ export default function App() {
     [activeLanguage, settings.theme]
   );
 
-  const evaluateDuePrayerCheckIn = useCallback(() => {
-    const active = pendingCheckInRef.current;
-    if (!active || active.isPopupOpen || active.nextReminderAt === null) return;
+  const evaluateDuePrayerCheckIn = useCallback(
+    (forceDue = false) => {
+      const active = pendingCheckInRef.current;
+      if (!active || active.isPopupOpen || active.nextReminderAt === null) return;
 
-    const currentLog = prayerLogRef.current;
-    if (currentLog.dateKey === active.dateKey && currentLog.completed[active.prayerId]) {
-      setPendingCheckIn(null);
-      return;
-    }
+      const currentLog = prayerLogRef.current;
+      if (currentLog.dateKey === active.dateKey && currentLog.completed[active.prayerId]) {
+        setPendingCheckIn(null);
+        return;
+      }
 
-    const nowDate = new Date();
-    const nowMs = nowDate.getTime();
-    if (nowMs < active.nextReminderAt) return;
+      const nowDate = new Date();
+      const nowMs = nowDate.getTime();
+      if (!forceDue && nowMs < active.nextReminderAt) return;
 
-    const scheduleNow = computeDailySchedule(nowDate, settings);
-    const nextLockStartMs = computeNextLockStartMs(
-      nowDate,
-      scheduleNow,
-      settings,
-      `${active.dateKey}:${active.prayerId}`
-    );
+      const scheduleNow = computeDailySchedule(nowDate, settings);
+      const nextLockStartMs = computeNextLockStartMs(
+        nowDate,
+        scheduleNow,
+        settings,
+        `${active.dateKey}:${active.prayerId}`
+      );
 
-    if (nextLockStartMs - nowMs <= IMMINENT_LOCK_GUARD_MS) {
+      if (nextLockStartMs - nowMs <= IMMINENT_LOCK_GUARD_MS) {
+        setPendingCheckIn((prev) =>
+          prev && prev.prayerId === active.prayerId && prev.dateKey === active.dateKey
+            ? { ...prev, isPopupOpen: false, nextReminderAt: null }
+            : prev
+        );
+        return;
+      }
+
       setPendingCheckIn((prev) =>
         prev && prev.prayerId === active.prayerId && prev.dateKey === active.dateKey
-          ? { ...prev, isPopupOpen: false, nextReminderAt: null }
+          ? { ...prev, isPopupOpen: true, nextReminderAt: null }
           : prev
       );
-      return;
-    }
-
-    setPendingCheckIn((prev) =>
-      prev && prev.prayerId === active.prayerId && prev.dateKey === active.dateKey
-        ? { ...prev, isPopupOpen: true, nextReminderAt: null }
-        : prev
-    );
-  }, [settings]);
+    },
+    [settings]
+  );
 
   useEffect(() => {
     if (lockSession) return;
@@ -960,15 +965,27 @@ export default function App() {
     const bridge = window.rafiqDesktop;
     if (!bridge?.isDesktop) return;
 
+    let lockFollowUpTimer: number | null = null;
+
     const unsubCheckInDue = bridge.onCheckInTimerDue?.(() => {
       setNow(new Date());
-      evaluateDuePrayerCheckIn();
+      evaluateDuePrayerCheckIn(true);
     });
     const unsubLockDue = bridge.onLockTimerDue?.(() => {
       setNow(new Date());
+      if (lockFollowUpTimer !== null) {
+        window.clearTimeout(lockFollowUpTimer);
+      }
+      lockFollowUpTimer = window.setTimeout(() => {
+        lockFollowUpTimer = null;
+        setNow(new Date());
+      }, 300);
     });
 
     return () => {
+      if (lockFollowUpTimer !== null) {
+        window.clearTimeout(lockFollowUpTimer);
+      }
       unsubCheckInDue?.();
       unsubLockDue?.();
     };
@@ -1054,8 +1071,10 @@ export default function App() {
     const bridge = window.rafiqDesktop;
     if (!bridge?.isDesktop) return;
     if (activeCheckInPayload) {
+      wasCheckInOpenRef.current = true;
       bridge.showPrayerCheckIn?.(activeCheckInPayload);
-    } else {
+    } else if (wasCheckInOpenRef.current) {
+      wasCheckInOpenRef.current = false;
       bridge.hidePrayerCheckIn?.();
     }
   }, [activeCheckInPayload]);
@@ -1115,6 +1134,7 @@ export default function App() {
         pendingCheckInRef.current.dateKey === currentDateKey &&
         pendingCheckInRef.current.prayerId === id
       ) {
+        window.rafiqDesktop?.schedulePrayerCheckInReminder?.(null, null);
         window.rafiqDesktop?.hidePrayerCheckIn?.();
         setPendingCheckIn(null);
       }

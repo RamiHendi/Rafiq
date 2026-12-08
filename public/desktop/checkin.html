@@ -271,9 +271,7 @@
           document.getElementById('c-note').textContent = fmtAr(data.reminderNote || '', isAr);
           document.getElementById('btn-yes').textContent = fmtAr(data.yesLabel || '', isAr);
           document.getElementById('btn-no').textContent = fmtAr(data.noLabel || '', isAr);
-          requestAnimationFrame(() => {
-            document.body.classList.add('visible');
-          });
+          document.body.classList.add('visible');
         }
 
         function sendAnswer(answer) {

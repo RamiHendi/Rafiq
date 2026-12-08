@@ -127,6 +127,7 @@ pub struct AppState {
     pub scheduled_next_lock_at_ms: Mutex<Option<u64>>,
     pub audio_restore: Mutex<AudioRestoreManifest>,
     pub pending_audio_restore: Mutex<Option<(u64, AudioRestoreManifest)>>,
+    pub primary_monitor_bounds: Mutex<(i32, i32, u32, u32, f64)>,
     pub is_locked: AtomicBool,
     pub is_quitting: AtomicBool,
     pub gadget_expanded: AtomicBool,
@@ -134,6 +135,8 @@ pub struct AppState {
     pub allow_gadget_close: AtomicBool,
     pub allow_checkin_close: AtomicBool,
     pub allow_secondary_close: AtomicBool,
+    pub creating_gadget: AtomicBool,
+    pub creating_checkin: AtomicBool,
 }
 
 impl AppState {

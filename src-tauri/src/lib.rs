@@ -78,13 +78,13 @@ fn rafiq_open_external_url(url: String) -> bool {
 }
 
 #[tauri::command]
-fn rafiq_restart_app(
+async fn rafiq_restart_app(
     app: AppHandle,
-    state: State<'_, AppState>,
     language: Option<String>,
     tray_labels: Option<DesktopTrayLabels>,
-) -> bool {
+) -> Result<bool, String> {
     {
+        let state = app.state::<AppState>();
         let mut flags = state.flags.lock().unwrap();
         if let Some(lang) = language {
             let is_rtl = lang == "ar" || lang == "fa";
@@ -95,9 +95,14 @@ fn rafiq_restart_app(
             flags.tray_labels = labels;
         }
         state.save_flags(&flags);
+        state.is_quitting.store(true, Ordering::SeqCst);
     }
-    state.is_quitting.store(true, Ordering::SeqCst);
-    audio_mixer::restore_external_apps(&state);
+    let app_audio = app.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        let st = app_audio.state::<AppState>();
+        audio_mixer::restore_external_apps(&st);
+    })
+    .await;
     app.restart()
 }
 
@@ -139,23 +144,39 @@ async fn rafiq_pause_external_media(
 }
 
 #[tauri::command]
-fn rafiq_show_floating_alert(app: AppHandle, payload: serde_json::Value) {
-    windows_mgr::show_gadget_alert(&app, payload);
+async fn rafiq_show_floating_alert(
+    app: AppHandle,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    let _ = tokio::task::spawn_blocking(move || {
+        windows_mgr::show_gadget_alert(&app, payload);
+    })
+    .await;
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_hide_floating_alert(app: AppHandle) {
+async fn rafiq_hide_floating_alert(app: AppHandle) -> Result<(), String> {
     windows_mgr::hide_gadget_alert(&app);
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_show_prayer_checkin(app: AppHandle, payload: serde_json::Value) {
-    windows_mgr::show_checkin_window(&app, payload);
+async fn rafiq_show_prayer_checkin(
+    app: AppHandle,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    let _ = tokio::task::spawn_blocking(move || {
+        windows_mgr::show_checkin_window(&app, payload);
+    })
+    .await;
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_hide_prayer_checkin(app: AppHandle) {
+async fn rafiq_hide_prayer_checkin(app: AppHandle) -> Result<(), String> {
     windows_mgr::hide_checkin_window(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -173,19 +194,25 @@ fn rafiq_schedule_next_lock(app: AppHandle, lock_at_ms: Option<u64>) {
 }
 
 #[tauri::command]
-fn rafiq_respond_prayer_checkin(app: AppHandle, response: serde_json::Value) {
+async fn rafiq_respond_prayer_checkin(
+    app: AppHandle,
+    response: serde_json::Value,
+) -> Result<(), String> {
     windows_mgr::hide_checkin_window(&app);
     let _ = app.emit("rafiq:prayer-checkin-response", response);
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_engage_lock(app: AppHandle) {
+async fn rafiq_engage_lock(app: AppHandle) -> Result<(), String> {
     windows_mgr::engage_lock(&app);
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_release_lock(app: AppHandle) {
+async fn rafiq_release_lock(app: AppHandle) -> Result<(), String> {
     windows_mgr::release_lock(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -199,12 +226,12 @@ fn rafiq_sync_gadget(app: AppHandle, payload: serde_json::Value) {
 }
 
 #[tauri::command]
-fn rafiq_sync_desktop_settings(
+async fn rafiq_sync_desktop_settings(
     app: AppHandle,
-    state: State<'_, AppState>,
     opts: DesktopSettingsSync,
-) {
-    let (startup, gadget_enabled) = {
+) -> Result<(), String> {
+    let (startup, gadget_enabled, is_portable) = {
+        let state = app.state::<AppState>();
         let mut flags = state.flags.lock().unwrap();
         flags.launch_at_windows_startup = opts.launch_at_windows_startup;
         flags.top_center_gadget_enabled = opts.top_center_gadget_enabled;
@@ -221,22 +248,31 @@ fn rafiq_sync_desktop_settings(
             flags.tray_labels = labels;
         }
         state.save_flags(&flags);
-        (flags.launch_at_windows_startup, flags.top_center_gadget_enabled)
+        (
+            flags.launch_at_windows_startup,
+            flags.top_center_gadget_enabled,
+            state.is_portable,
+        )
     };
 
-    autostart::set_windows_startup(startup, state.is_portable);
-    tray::refresh_tray_menu(&app);
-
-    if gadget_enabled {
-        windows_mgr::ensure_gadget_window(&app);
-    } else {
-        windows_mgr::destroy_gadget_window(&app);
-    }
+    let app_clone = app.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        autostart::set_windows_startup(startup, is_portable);
+        tray::refresh_tray_menu(&app_clone);
+        if gadget_enabled {
+            windows_mgr::ensure_gadget_window(&app_clone);
+        } else {
+            windows_mgr::hide_gadget_window(&app_clone);
+        }
+    })
+    .await;
+    Ok(())
 }
 
 #[tauri::command]
-fn rafiq_open_main_window(app: AppHandle) {
+async fn rafiq_open_main_window(app: AppHandle) -> Result<(), String> {
     windows_mgr::show_main_window(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -272,6 +308,7 @@ pub fn run() {
                     sessions: HashMap::new(),
                 }),
                 pending_audio_restore: Mutex::new(None),
+                primary_monitor_bounds: Mutex::new((0, 0, 1920, 1080, 1.0)),
                 is_locked: AtomicBool::new(false),
                 is_quitting: AtomicBool::new(false),
                 gadget_expanded: AtomicBool::new(false),
@@ -279,14 +316,21 @@ pub fn run() {
                 allow_gadget_close: AtomicBool::new(false),
                 allow_checkin_close: AtomicBool::new(false),
                 allow_secondary_close: AtomicBool::new(false),
+                creating_gadget: AtomicBool::new(false),
+                creating_checkin: AtomicBool::new(false),
             };
-
-            audio_mixer::recover_from_crash_if_needed(&app_state);
 
             app.manage(app_state);
             tray::setup_tray(handle)?;
-            windows_mgr::ensure_gadget_window(handle);
+            windows_mgr::refresh_primary_monitor_bounds_on_ui(handle);
+            windows_mgr::ensure_gadget_window_on_startup(handle);
             windows_mgr::start_gadget_hover_watcher(handle.clone());
+
+            let crash_handle = handle.clone();
+            std::thread::spawn(move || {
+                let st = crash_handle.state::<AppState>();
+                audio_mixer::recover_from_crash_if_needed(&st);
+            });
 
             if !start_minimized {
                 windows_mgr::show_main_window(handle);

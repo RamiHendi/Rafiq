@@ -834,7 +834,8 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
                 if st.is_locked.load(Ordering::SeqCst) || st.is_quitting.load(Ordering::SeqCst) {
                     return;
                 }
-                if let Some(active) = st.active_checkin_payload.lock().clone() {
+                let active_opt = st.active_checkin_payload.lock().clone();
+                if let Some(active) = active_opt {
                     if let Some(w) = app_ui.get_webview_window("checkin") {
                         let _ = w.emit("rafiq:prayer-checkin-data", active);
                         pin_window_topmost(&app_ui, &w, true, false);

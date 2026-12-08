@@ -4,7 +4,12 @@
   <img alt="GitHub top language" src="https://img.shields.io/github/languages/top/RamiHendi/Rafiq?color=%23fd040c">
   <img alt="GitHub License" src="https://img.shields.io/github/license/RamiHendi/Rafiq?color=%232175fc">
   <img alt="GitHub commit activity" src="https://img.shields.io/github/commit-activity/w/RamiHendi/Rafiq?color=%2397fe01">
+  <img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/RamiHendi/Rafiq?color=%23fc913a">
+</div>
+<div align="center">
   <img alt="GitHub Release Date" src="https://img.shields.io/github/release-date/RamiHendi/Rafiq?color=%236d28d9">
+  <img alt="GitHub code size in bytes" src="https://img.shields.io/github/languages/code-size/RamiHendi/Rafiq">
+  <img alt="GitHub repo file or directory count" src="https://img.shields.io/github/directory-file-count/RamiHendi/Rafiq?color=%23ffbfd3">
 </div>
 
 # Rafiq — Native Windows Prayer Companion

@@ -11,6 +11,9 @@
   <img alt="GitHub code size in bytes" src="https://img.shields.io/github/languages/code-size/RamiHendi/Rafiq">
   <img alt="GitHub repo file or directory count" src="https://img.shields.io/github/directory-file-count/RamiHendi/Rafiq?color=%23ffbfd3">
 </div>
+<div align="center">
+  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/RamiHendi/Rafiq?display_name=release&style=for-the-badge&label=Download&color=%23ff0000">
+</div>
 
 # Rafiq — Native Windows Prayer Companion
 

@@ -5,6 +5,12 @@ All notable changes to **Rafiq** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0] - 2026-12-08
+
+### Fixed
+- **Eliminated Post-Lock App Freeze / "Not Responding" Deadlock with Top-Center Gadget**: Fixed the Tauri v2 WebView2 main-thread deadlock triggered when exiting fullscreen `Lock Screen` (`rafiq_release_lock` synchronously rebuilding the destroyed gadget window on the Win32 UI thread). The gadget and check-in windows are now cleanly hidden and reused instead of destroyed/recreated on every lock cycle, all window/system Tauri commands execute asynchronously off the WebView2 IPC callback thread, all Win32 HWND operations dispatch safely onto the main thread, monitor bounds use non-blocking Win32 GDI queries, and WASAPI audio restoration runs on a dedicated MTA worker thread.
+- **15-Minute Post-Prayer Check-In Popup & Full Unlock Lifecycle Hardening**: Fixed synchronization races that could hide or drop the centered desktop popup (`هل أديت صلاة [إسم الصلاة]؟`) when opened by the native Rust deadline scheduler, rendered the check-in card immediately without `requestAnimationFrame` delay, eliminated clock-skew misses between Rust and JS timers, and verified the complete flow: clicking `الحمد لله على نعمة الصلاة` unlocks and hides to tray without marking as `Prayed`, auto-unlocks silently 15 minutes after Azan ends, shows the check-in popup 15 minutes after unlock with `نعم صليت والحمد لله` / `لا` repeating every 15 minutes until confirmed or until the next `Pre-Prayer Lock Lead Time` is under 15 minutes, holds open while AFK until answered or auto-closed at the next lock (marking as `Missed`), and keeps `Missed` prayers clickable to `Prayed` while keeping future `Upcoming` prayers disabled.
+
 ## [4.1.0] - 2026-12-07
 
 ### Fixed
@@ -105,6 +111,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 يُوثَّق في هذا الملف جميع التغييرات المهمة في تطبيق **Rafiq**.
 
 يتبع هذا الملف تنسيق [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) ونظام الترقيم الدلالي [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [4.2.0] - 2026-12-08
+
+### إصلاحات (Fixed)
+- **إصلاح تجمّد التطبيق وتوقفه عن الاستجابة (`Not Responding`) بعد الخروج من `Lock Screen`**: معالجة التعارض الجذري في Tauri v2 / WebView2 عند إغلاق شاشة القفل، حيث أصبحت الأداة العلوية ونافذة التحقق تُخفى وتُعاد إظهارها مباشرة دون هدم وإعادة بناء في كل دورة قفل، مع تحويل جميع أوامر النوافذ إلى التنفيذ غير المتزامن (`async`)، وتوجيه عمليات Win32 بأمان على الخيط الرئيسي، وتشغيل استعادة الصوت عبر WASAPI في خيط خلفي مستقل.
+- **تأكيد وإصلاح دورة تذكير التحقق بعد الصلاة كل 15 دقيقة بالكامل**: إصلاح تعارض المزامنة الذي كان يُخفي نافذة التحقق المنبثقة (`هل أديت صلاة [إسم الصلاة]؟`) عند فتحها من نواة Rust، وعرض البطاقة فوراً بدون تأخير `requestAnimationFrame`، وإزالة أي فرق توقيت بين مؤقتات Rust والواجهة، مع التحقق الكامل من السلوك المطلوب: زر `الحمد لله على نعمة الصلاة` يُغلق شاشة القفل ويُخفي النافذة لشريط المهام دون تعليم الصلاة كمُؤدّاة، والفتح التلقائي الصامت بعد 15 دقيقة من انتهاء الأذان، وظهور رسالة التحقق في منتصف الشاشة بعد 15 دقيقة وتكرارها كل 15 دقيقة عند اختيار `لا` وتوقفها إذا كان موعد قفل الصلاة التالية أقرب من 15 دقيقة، وبقاؤها مفتوحة عند الابتعاد عن الجهاز (AFK) حتى الإجابة أو بدء قفل الصلاة التالية لتُغلق تلقائياً وتُسجّل الصلاة كـ `Missed`، مع السماح بتغيير `Missed` إلى `Prayed` ومنع تعديل الصلوات القادمة `Upcoming`.
 
 ## [4.1.0] - 2026-12-07
 

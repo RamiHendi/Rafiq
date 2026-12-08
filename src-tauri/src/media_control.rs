@@ -74,7 +74,7 @@ mod win_impl {
             };
             let app_id = session
                 .SourceAppUserModelId()
-                .map(|h| h.to_string())
+                .map(|h| h.to_string_lossy())
                 .unwrap_or_default();
             if app_id.to_ascii_lowercase().contains("rafiq") {
                 continue;

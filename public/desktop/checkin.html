@@ -102,26 +102,52 @@
         color: #0f4c4c;
       }
       .body {
-        padding: 22px 20px 20px;
+        padding: 18px 20px 18px;
         text-align: center;
         display: flex;
         flex-direction: column;
-        gap: 18px;
+        gap: 14px;
       }
       .question {
         font-size: 21px;
         font-weight: 700;
-        line-height: 1.45;
+        line-height: 1.4;
         color: #e2c275;
       }
       body.rtl .question,
       body.lang-default .question {
         font-family: "Amiri", "Cairo", "Traditional Arabic", "Segoe UI", serif;
-        font-size: 28px;
+        font-size: 27px;
         direction: rtl;
       }
       body.light .question {
         color: #0f172a;
+      }
+      .sunrise-alert {
+        display: none;
+        margin: 8px auto 0;
+        padding: 5px 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: rgba(245, 158, 11, 0.14);
+        color: #fcd34d;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.45;
+      }
+      .sunrise-alert.show {
+        display: inline-block;
+      }
+      body.rtl .sunrise-alert,
+      body.lang-default .sunrise-alert {
+        font-family: "Amiri", "Cairo", "Traditional Arabic", "Segoe UI", serif;
+        font-size: 14px;
+        direction: rtl;
+      }
+      body.light .sunrise-alert {
+        border-color: rgba(217, 119, 6, 0.4);
+        background: rgba(254, 243, 199, 0.92);
+        color: #b45309;
       }
       .note {
         font-size: 12px;
@@ -206,6 +232,7 @@
         <div class="body">
           <div>
             <div id="c-question" class="question"></div>
+            <div id="c-alert" class="sunrise-alert"></div>
             <div id="c-note" class="note" style="margin-top: 6px;"></div>
           </div>
           <div class="actions">
@@ -281,7 +308,13 @@
             isAr
           );
           document.getElementById('c-question').textContent = fmtAr(data.questionText || '', isAr);
-          document.getElementById('c-note').textContent = fmtAr(data.reminderNote || '', isAr);
+          const alertEl = document.getElementById('c-alert');
+          const alertText = data.isAfterSunrise && data.fajrPassedNotice ? fmtAr(data.fajrPassedNotice, isAr) : '';
+          alertEl.textContent = alertText;
+          alertEl.classList.toggle('show', Boolean(alertText));
+          const noteEl = document.getElementById('c-note');
+          noteEl.style.color = '';
+          noteEl.textContent = fmtAr(data.reminderNote || '', isAr);
           document.getElementById('btn-yes').textContent = fmtAr(data.yesLabel || '', isAr);
           document.getElementById('btn-no').textContent = fmtAr(data.noLabel || '', isAr);
           document.body.classList.add('visible');
@@ -309,6 +342,14 @@
             }
           }
         }
+
+        document.addEventListener(
+          'mousedown',
+          (e) => {
+            e.preventDefault();
+          },
+          true
+        );
 
         document.getElementById('btn-yes').addEventListener('click', () => {
           void sendAnswer('prayed');

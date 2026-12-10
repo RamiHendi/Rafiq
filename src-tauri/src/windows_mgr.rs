@@ -12,8 +12,8 @@ use tauri::{
 const GADGET_WIDTH: f64 = 452.0;
 const GADGET_BASE_HEIGHT: f64 = 86.0;
 const GADGET_ALERT_HEIGHT: f64 = 222.0;
-const CHECKIN_WIDTH: f64 = 460.0;
-const CHECKIN_HEIGHT: f64 = 258.0;
+const CHECKIN_WIDTH: f64 = 476.0;
+const CHECKIN_HEIGHT: f64 = 296.0;
 
 fn unix_now_ms() -> u64 {
     SystemTime::now()
@@ -120,6 +120,79 @@ pub fn apply_win11_main_theme(app: &AppHandle, dark: bool) {
 pub fn apply_win11_main_theme(_app: &AppHandle, _dark: bool) {}
 
 #[cfg(windows)]
+const NO_ACTIVATE_SUBCLASS_ID: usize = 0x5241_4651;
+
+#[cfg(windows)]
+unsafe extern "system" fn no_activate_subclass_proc(
+    hwnd: windows::Win32::Foundation::HWND,
+    umsg: u32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+    _uidsubclass: usize,
+    _dwrefdata: usize,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::Foundation::LRESULT;
+    use windows::Win32::UI::Shell::DefSubclassProc;
+    use windows::Win32::UI::WindowsAndMessaging::{MA_NOACTIVATE, WM_MOUSEACTIVATE};
+
+    if umsg == WM_MOUSEACTIVATE {
+        return LRESULT(MA_NOACTIVATE as isize);
+    }
+    DefSubclassProc(hwnd, umsg, wparam, lparam)
+}
+
+#[cfg(windows)]
+fn install_no_activate_subclass(win: &WebviewWindow) {
+    use windows::Win32::UI::Shell::SetWindowSubclass;
+
+    if let Some(hwnd) = to_win32_hwnd(win) {
+        unsafe {
+            let _ = SetWindowSubclass(
+                hwnd,
+                Some(no_activate_subclass_proc),
+                NO_ACTIVATE_SUBCLASS_ID,
+                0,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn install_no_activate_subclass(_win: &WebviewWindow) {}
+
+#[cfg(windows)]
+fn show_overlay_no_activate_win32(win: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+
+    if let Some(hwnd) = to_win32_hwnd(win) {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn show_overlay_no_activate_win32(win: &WebviewWindow) {
+    let _ = win.show();
+}
+
+#[cfg(windows)]
+fn hide_overlay_win32_keep_webview_visible(win: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+
+    if let Some(hwnd) = to_win32_hwnd(win) {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_overlay_win32_keep_webview_visible(win: &WebviewWindow) {
+    let _ = win.hide();
+}
+
+#[cfg(windows)]
 fn configure_overlay_ex_style(app: &AppHandle, win: &WebviewWindow, no_activate: bool) {
     use windows::Win32::Foundation::{GetLastError, SetLastError, ERROR_SUCCESS, WIN32_ERROR};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -132,6 +205,9 @@ fn configure_overlay_ex_style(app: &AppHandle, win: &WebviewWindow, no_activate:
         return;
     };
     apply_win11_overlay_dwm(win);
+    if no_activate {
+        install_no_activate_subclass(win);
+    }
     unsafe {
         let orig = GetWindowLongW(hwnd, GWL_EXSTYLE);
         let mut ex = orig;
@@ -796,7 +872,77 @@ fn position_checkin_window_on_ui(app: &AppHandle, win: &WebviewWindow, ensure_vi
     let phys_h = (CHECKIN_HEIGHT * scale).round().max(1.0) as u32;
     let phys_x = mx + ((mw as i32 - phys_w as i32) / 2);
     let phys_y = my + ((mh as i32 - phys_h as i32) / 2);
-    set_window_rect_topmost_on_ui(app, win, phys_x, phys_y, phys_w, phys_h, ensure_visible, true);
+
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
+        };
+
+        if let Some(hwnd) = to_win32_hwnd(win) {
+            let mut flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+            if ensure_visible {
+                flags |= SWP_SHOWWINDOW;
+            }
+            unsafe {
+                if let Err(e) = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    phys_x,
+                    phys_y,
+                    phys_w as i32,
+                    phys_h as i32,
+                    flags,
+                ) {
+                    let st = app.state::<AppState>();
+                    st.diagnostics.record_error(
+                        Some(app),
+                        "windows_mgr",
+                        "checkin.SetWindowPos",
+                        format!("Failed positioning check-in window: {}", e),
+                        Some(format!("0x{:08X}", e.code().0 as u32)),
+                    );
+                }
+            }
+            if ensure_visible {
+                show_overlay_no_activate_win32(win);
+            }
+            return;
+        }
+    }
+
+    let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+    let _ = win.set_position(PhysicalPosition::new(phys_x, phys_y));
+    if ensure_visible {
+        show_overlay_no_activate_win32(win);
+    }
+}
+
+fn pin_checkin_no_activate_topmost(app: &AppHandle, win: &WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+            SWP_SHOWWINDOW,
+        };
+
+        if let Some(hwnd) = to_win32_hwnd(win) {
+            unsafe {
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
+                );
+            }
+            show_overlay_no_activate_win32(win);
+            return;
+        }
+    }
+    pin_window_topmost(app, win, true, false);
 }
 
 fn reveal_checkin_on_ui(app: &AppHandle) {
@@ -809,9 +955,10 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
     };
     if let Some(win) = app.get_webview_window("checkin") {
         let _ = win.emit("rafiq:prayer-checkin-data", payload.clone());
-        configure_overlay_ex_style(app, &win, false);
+        configure_overlay_ex_style(app, &win, true);
+        let _ = win.set_ignore_cursor_events(false);
         position_checkin_window_on_ui(app, &win, true);
-        pin_window_topmost(app, &win, true, true);
+        pin_checkin_no_activate_topmost(app, &win);
         if let Err(err) = win.emit("rafiq:prayer-checkin-data", payload) {
             state.diagnostics.record_error(
                 Some(app),
@@ -838,7 +985,7 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
                 if let Some(active) = active_opt {
                     if let Some(w) = app_ui.get_webview_window("checkin") {
                         let _ = w.emit("rafiq:prayer-checkin-data", active);
-                        pin_window_topmost(&app_ui, &w, true, false);
+                        pin_checkin_no_activate_topmost(&app_ui, &w);
                     }
                 }
             });
@@ -878,15 +1025,16 @@ pub fn ensure_checkin_window_on_startup(app: &AppHandle) -> Result<(), String> {
     .resizable(false)
     .shadow(false)
     .focused(false)
-    .visible(false)
+    .visible(true)
     .build();
 
     state.creating_checkin.store(false, Ordering::SeqCst);
 
     match built {
         Ok(win) => {
-            configure_overlay_ex_style(app, &win, false);
-            let _ = win.hide();
+            configure_overlay_ex_style(app, &win, true);
+            let _ = win.set_ignore_cursor_events(true);
+            hide_overlay_win32_keep_webview_visible(&win);
             Ok(())
         }
         Err(err) => {
@@ -942,7 +1090,7 @@ pub fn show_checkin_window(app: &AppHandle, payload: serde_json::Value) -> Resul
     .skip_taskbar(true)
     .resizable(false)
     .shadow(false)
-    .focused(true)
+    .focused(false)
     .visible(true)
     .build();
 
@@ -973,17 +1121,9 @@ pub fn hide_checkin_window(app: &AppHandle) -> Result<(), String> {
     let app_clone = app.clone();
     app.run_on_main_thread(move || {
         if let Some(win) = app_clone.get_webview_window("checkin") {
+            let _ = win.set_ignore_cursor_events(true);
             let _ = win.emit("rafiq:prayer-checkin-data", serde_json::Value::Null);
-            if let Err(err) = win.hide() {
-                let st = app_clone.state::<AppState>();
-                st.diagnostics.record_error(
-                    Some(&app_clone),
-                    "windows_mgr",
-                    "checkin.hide",
-                    err.to_string(),
-                    None,
-                );
-            }
+            hide_overlay_win32_keep_webview_visible(&win);
         }
     })
     .map_err(|e| e.to_string())
@@ -1206,6 +1346,84 @@ fn hide_secondary_lock_windows(app: &AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+fn sync_lock_window_bounds_on_ui(app: &AppHandle, activate: bool, force_resize: bool) {
+    let st = app.state::<AppState>();
+    if !st.is_locked.load(Ordering::SeqCst) || st.is_quitting.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(main_win) = app.get_webview_window("main") else {
+        return;
+    };
+    let (mx, my, mw, mh, _scale) = refresh_primary_monitor_bounds_on_ui(app);
+
+    let mut needs_resize = force_resize;
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+        if let Some(hwnd) = to_win32_hwnd(&main_win) {
+            let mut r = RECT::default();
+            unsafe {
+                if GetWindowRect(hwnd, &mut r).is_ok() {
+                    let cur_w = r.right - r.left;
+                    let cur_h = r.bottom - r.top;
+                    if r.left != mx || r.top != my || cur_w != mw as i32 || cur_h != mh as i32 {
+                        needs_resize = true;
+                    }
+                } else {
+                    needs_resize = true;
+                }
+            }
+        }
+    }
+
+    if needs_resize {
+        let _ = main_win.set_position(PhysicalPosition::new(mx, my));
+        let _ = main_win.set_size(PhysicalSize::new(mw, mh));
+        set_window_rect_topmost_on_ui(app, &main_win, mx, my, mw, mh, true, activate);
+        #[cfg(windows)]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                SetWindowPos, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+            };
+            if let Some(hwnd) = to_win32_hwnd(&main_win) {
+                let mut flags = SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
+                if !activate {
+                    flags |= SWP_NOACTIVATE;
+                }
+                unsafe {
+                    let _ = SetWindowPos(
+                        hwnd,
+                        Some(HWND_TOPMOST),
+                        mx,
+                        my,
+                        mw as i32,
+                        mh as i32,
+                        flags,
+                    );
+                }
+            }
+        }
+    } else {
+        pin_window_topmost(app, &main_win, true, activate);
+    }
+
+    let secondary_monitors = enumerate_secondary_monitors_win32();
+    for (idx, (px, py, pw, ph, _s)) in secondary_monitors.into_iter().enumerate() {
+        let label = format!("secondary-lock-{}", idx);
+        if let Some(win) = app.get_webview_window(&label) {
+            if needs_resize {
+                let _ = win.set_position(PhysicalPosition::new(px, py));
+                let _ = win.set_size(PhysicalSize::new(pw, ph));
+                set_window_rect_topmost_on_ui(app, &win, px, py, pw, ph, true, false);
+            } else {
+                pin_window_topmost(app, &win, true, false);
+            }
+        }
+    }
+}
+
 pub fn engage_lock(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     if state.is_locked.swap(true, Ordering::SeqCst) {
@@ -1265,10 +1483,28 @@ pub fn engage_lock(app: &AppHandle) -> Result<(), String> {
                 None,
             );
         }
-        pin_window_topmost(&app_ui, &main_win, true, true);
+        sync_lock_window_bounds_on_ui(&app_ui, true, true);
         let _ = app_ui.emit("rafiq:window-visibility", true);
     })
     .map_err(|e| e.to_string())?;
+
+    let app_settle = app.clone();
+    thread::spawn(move || {
+        for delay_ms in [220u64, 550, 1000] {
+            thread::sleep(Duration::from_millis(delay_ms));
+            let st = app_settle.state::<AppState>();
+            if !st.is_locked.load(Ordering::SeqCst)
+                || st.is_quitting.load(Ordering::SeqCst)
+                || st.audio_lock_epoch.load(Ordering::SeqCst) != my_epoch
+            {
+                break;
+            }
+            let app_ui = app_settle.clone();
+            let _ = app_settle.run_on_main_thread(move || {
+                sync_lock_window_bounds_on_ui(&app_ui, true, false);
+            });
+        }
+    });
 
     let app_sec = app.clone();
     thread::spawn(move || {
@@ -1482,7 +1718,7 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
             let enabled = state.flags.lock().top_center_gadget_enabled;
 
             let z_interval = if locked {
-                Duration::from_millis(1200)
+                Duration::from_millis(600)
             } else if currently_expanded || has_alert {
                 Duration::from_millis(750)
             } else {
@@ -1495,18 +1731,7 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
                 if locked {
                     let app_ui = app.clone();
                     let _ = app.run_on_main_thread(move || {
-                        let st = app_ui.state::<AppState>();
-                        if !st.is_locked.load(Ordering::SeqCst) {
-                            return;
-                        }
-                        if let Some(main_win) = app_ui.get_webview_window("main") {
-                            pin_window_topmost(&app_ui, &main_win, true, false);
-                        }
-                        for (label, win) in app_ui.webview_windows() {
-                            if label.starts_with("secondary-lock-") {
-                                pin_window_topmost(&app_ui, &win, true, false);
-                            }
-                        }
+                        sync_lock_window_bounds_on_ui(&app_ui, false, false);
                     });
                 } else {
                     if enabled {
@@ -1553,7 +1778,7 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
                                 return;
                             }
                             if let Some(checkin_win) = app_ui.get_webview_window("checkin") {
-                                pin_window_topmost(&app_ui, &checkin_win, true, false);
+                                pin_checkin_no_activate_topmost(&app_ui, &checkin_win);
                             }
                         });
                     }

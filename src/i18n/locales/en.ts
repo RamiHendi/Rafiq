@@ -372,6 +372,8 @@ export const en: TranslationDict = {
     yesButton: 'Yes, I prayed, praise be to God',
     noButton: 'No',
     reminderNote: 'If you have not prayed yet, Rafiq will gently remind you again in 15 minutes.',
+    subhPrayerName: 'Subh',
+    fajrPassedNotice: 'Note: Fajr time has already passed after Sunrise.',
   },
   gadget: {
     nextPrayer: 'Next',

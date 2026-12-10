@@ -371,6 +371,8 @@ export const fa: TranslationDict = {
     yesButton: 'بله، خواندم سپاس خدای را',
     noButton: 'خیر',
     reminderNote: 'اگر هنوز نماز نخوانده‌اید، رفیق ۱۵ دقیقه دیگر دوباره با ملایمت یادآوری می‌کند.',
+    subhPrayerName: 'صبح',
+    fajrPassedNotice: 'توجه: وقت نماز فجر با طلوع آفتاب گذشته است.',
   },
   gadget: {
     nextPrayer: 'بعدی',

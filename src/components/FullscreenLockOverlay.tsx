@@ -190,7 +190,7 @@ export function FullscreenLockOverlay({
       aria-modal="true"
       aria-label={`${prayerTitle} — ${t.lockOverlay.lockBadge}`}
       dir={dir}
-      className="fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-[#070B0E] text-[#F4F5F7] flex flex-col select-none"
+      className="fixed inset-0 z-50 h-dvh w-dvw max-h-screen max-w-screen overflow-hidden bg-[#070B0E] text-[#F4F5F7] flex flex-col select-none"
     >
       {!imageFailed && (
         <img
@@ -271,7 +271,7 @@ export function FullscreenLockOverlay({
         )}
       </div>
 
-      <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-10 py-1 text-center overflow-hidden">
+      <main className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-10 py-1 text-center overflow-y-auto overflow-x-hidden">
         {session.phase === 'pre-prayer' && (
           <div className="w-full max-w-3xl max-h-full flex flex-col items-center justify-center gap-[clamp(0.75rem,2vh,1.35rem)]">
             <div>

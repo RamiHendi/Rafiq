@@ -371,6 +371,8 @@ export const ar: TranslationDict = {
     yesButton: 'نعم صليت والحمد لله',
     noButton: 'لا',
     reminderNote: 'إذا لم تصلِّ بعد، سيذكّرك رفيق بلطف مرة أخرى بعد ١٥ دقيقة.',
+    subhPrayerName: 'الصبح',
+    fajrPassedNotice: 'تنبيه: لقد مرّ وقت الفجر وطلعت الشمس',
   },
   gadget: {
     nextPrayer: 'القادمة',

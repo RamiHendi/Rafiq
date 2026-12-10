@@ -176,6 +176,8 @@ export interface PrayerCheckInPayload {
   yesLabel?: string;
   noLabel?: string;
   reminderNote?: string;
+  isAfterSunrise?: boolean;
+  fajrPassedNotice?: string;
 }
 
 export interface PrayerCheckInResponse {

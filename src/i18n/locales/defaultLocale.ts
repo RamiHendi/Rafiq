@@ -26,5 +26,7 @@ export const defaultLocale: TranslationDict = {
     noButton: 'لا',
     reminderNote:
       'Choosing "لا" will gently remind you again every 15 minutes until confirmed.',
+    subhPrayerName: 'Subh',
+    fajrPassedNotice: 'تنبيه: لقد مرّ وقت الفجر وطلعت الشمس',
   },
 };

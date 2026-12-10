@@ -372,6 +372,8 @@ export const ru: TranslationDict = {
     yesButton: 'Да, я помолился, хвала Аллаху',
     noButton: 'Нет',
     reminderNote: 'Если вы ещё не помолились, напоминание мягко появится снова через 15 минут.',
+    subhPrayerName: 'Субх',
+    fajrPassedNotice: 'Внимание: время молитвы Фаджр уже прошло после восхода солнца.',
   },
   gadget: {
     nextPrayer: 'Далее',

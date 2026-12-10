@@ -20,7 +20,9 @@ export const PrayerCheckInModal = memo(function PrayerCheckInModal({
 
   const modalDir = payload.dir ?? dir;
   const isArabicPrompt = isRtl || isBilingualDefault;
-  const prayerLabel = getPrayerName(payload.prayerId);
+  const prayerLabel = payload.isAfterSunrise
+    ? t.checkIn.subhPrayerName
+    : getPrayerName(payload.prayerId);
   const badgeText = payload.badgeText ?? t.checkIn.badge;
   const questionText =
     payload.questionText ??
@@ -30,6 +32,9 @@ export const PrayerCheckInModal = memo(function PrayerCheckInModal({
   const yesLabel = payload.yesLabel ?? t.checkIn.yesButton;
   const noLabel = payload.noLabel ?? t.checkIn.noButton;
   const reminderNote = payload.reminderNote ?? t.checkIn.reminderNote;
+  const fajrPassedNotice = payload.isAfterSunrise
+    ? payload.fajrPassedNotice ?? t.checkIn.fajrPassedNotice
+    : null;
 
   return (
     <div
@@ -70,7 +75,7 @@ export const PrayerCheckInModal = memo(function PrayerCheckInModal({
         </div>
 
         <div className="px-6 py-7 text-center space-y-6">
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <h2
               id="prayer-checkin-question"
               dir={isArabicPrompt ? 'rtl' : modalDir}
@@ -82,6 +87,16 @@ export const PrayerCheckInModal = memo(function PrayerCheckInModal({
             >
               {questionText}
             </h2>
+            {fajrPassedNotice && (
+              <p
+                dir={isArabicPrompt ? 'rtl' : modalDir}
+                className={`inline-block rounded-lg border border-amber-400/45 bg-amber-500/12 px-3 py-1.5 text-amber-700 dark:text-amber-300 font-semibold ${
+                  isArabicPrompt ? 'font-arabic text-sm leading-relaxed' : 'text-xs leading-snug'
+                }`}
+              >
+                {fajrPassedNotice}
+              </p>
+            )}
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {reminderNote}
             </p>

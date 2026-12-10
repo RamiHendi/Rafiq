@@ -372,6 +372,8 @@ export const fr: TranslationDict = {
     yesButton: "Oui, j'ai prié, louange à Dieu",
     noButton: 'Non',
     reminderNote: "Si vous n'avez pas encore prié, Rafiq vous le rappellera doucement dans 15 minutes.",
+    subhPrayerName: 'Soubh',
+    fajrPassedNotice: "Remarque : l'heure du Fajr est déjà passée après le lever du soleil.",
   },
   gadget: {
     nextPrayer: 'Suivante',

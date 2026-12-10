@@ -909,17 +909,33 @@ export default function App() {
     }
   }, [lockSession, now, handleUnlockConfirmed]);
 
+  const sunriseTimeMs = useMemo(() => {
+    const sunriseEntry = todaySchedule.prayers.find((p) => p.id === 'sunrise');
+    return sunriseEntry ? sunriseEntry.time.getTime() : null;
+  }, [todaySchedule.prayers]);
+
+  const isNowAfterSunrise = sunriseTimeMs !== null && now.getTime() >= sunriseTimeMs;
+
   const buildCheckInPayload = useCallback(
-    (pending: PendingPrayerCheckIn): PrayerCheckInPayload => {
+    (pending: PendingPrayerCheckIn, referenceMs: number): PrayerCheckInPayload => {
       const dict = getDictionary(activeLanguage);
-      const localizedPrayer = dict.prayers[pending.prayerId];
       const isBilingualDefault = activeLanguage === 'default';
+      const isFajrAfterSunrise =
+        pending.prayerId === 'fajr' &&
+        pending.dateKey === dateKey &&
+        sunriseTimeMs !== null &&
+        referenceMs >= sunriseTimeMs;
+      const displayNameAr = isFajrAfterSunrise ? 'الصبح' : pending.prayerNameAr;
+      const displayNameEn = isFajrAfterSunrise ? 'Subh' : pending.prayerNameEn;
+      const localizedPrayer = isFajrAfterSunrise
+        ? dict.checkIn.subhPrayerName
+        : dict.prayers[pending.prayerId];
       return {
         prayerId: pending.prayerId,
-        prayerNameAr: pending.prayerNameAr,
-        prayerNameEn: pending.prayerNameEn,
+        prayerNameAr: displayNameAr,
+        prayerNameEn: displayNameEn,
         prayerNameLocalized: isBilingualDefault
-          ? `${localizedPrayer} · ${pending.prayerNameAr}`
+          ? `${localizedPrayer} · ${displayNameAr}`
           : localizedPrayer,
         dateKey: pending.dateKey,
         theme: settings.theme,
@@ -927,14 +943,16 @@ export default function App() {
         dir: isRtlLanguage(activeLanguage) ? 'rtl' : 'ltr',
         badgeText: dict.checkIn.badge,
         questionText: interpolate(dict.checkIn.question, {
-          prayer: isBilingualDefault ? pending.prayerNameAr : localizedPrayer,
+          prayer: isBilingualDefault ? displayNameAr : localizedPrayer,
         }),
         yesLabel: dict.checkIn.yesButton,
         noLabel: dict.checkIn.noButton,
         reminderNote: dict.checkIn.reminderNote,
+        isAfterSunrise: isFajrAfterSunrise,
+        fajrPassedNotice: isFajrAfterSunrise ? dict.checkIn.fajrPassedNotice : undefined,
       };
     },
-    [activeLanguage, settings.theme]
+    [activeLanguage, dateKey, settings.theme, sunriseTimeMs]
   );
 
   const evaluateDuePrayerCheckIn = useCallback(
@@ -1090,7 +1108,7 @@ export default function App() {
       return;
     }
 
-    const stagedPayload = buildCheckInPayload(pendingCheckIn);
+    const stagedPayload = buildCheckInPayload(pendingCheckIn, pendingCheckIn.nextReminderAt);
     bridge.schedulePrayerCheckInReminder(Math.round(pendingCheckIn.nextReminderAt), stagedPayload);
   }, [buildCheckInPayload, lockSession, pendingCheckIn]);
 
@@ -1232,8 +1250,9 @@ export default function App() {
 
   const activeCheckInPayload: PrayerCheckInPayload | null = useMemo(() => {
     if (lockSession || !pendingCheckIn?.isPopupOpen) return null;
-    return buildCheckInPayload(pendingCheckIn);
-  }, [buildCheckInPayload, lockSession, pendingCheckIn]);
+    const referenceMs = isNowAfterSunrise && sunriseTimeMs !== null ? sunriseTimeMs : 0;
+    return buildCheckInPayload(pendingCheckIn, referenceMs);
+  }, [buildCheckInPayload, isNowAfterSunrise, lockSession, pendingCheckIn, sunriseTimeMs]);
 
   useEffect(() => {
     const bridge = window.rafiqDesktop;
@@ -1499,9 +1518,11 @@ export default function App() {
   const hasPendingEarlyCheckpoint = earlyCheckpoints.some(
     (cp) => !earlyAlertedKeysRef.current.has(`${dateKey}:${nextPrayerId}:${cp}`)
   );
+  const isNextPrayerCompleted =
+    !nextPrayer.isTomorrow && Boolean(prayerLog.completed[nextPrayerId]);
   const isInEarlyAlertPollingWindow =
     hasPendingEarlyCheckpoint &&
-    !prayerLog.completed[nextPrayerId] &&
+    !isNextPrayerCompleted &&
     nextPrayer.msUntilLock > 0 &&
     nextPrayer.msUntilLock <= earlyWindowWithMarginMs;
   const isUserInspectingSensor = isWindowVisible && activeSection === 'lock';
@@ -1539,7 +1560,7 @@ export default function App() {
     };
 
     poll();
-    const intervalId = window.setInterval(poll, 30_000);
+    const intervalId = window.setInterval(poll, 10_000);
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);

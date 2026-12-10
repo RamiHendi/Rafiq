@@ -372,6 +372,8 @@ export const es: TranslationDict = {
     yesButton: 'Sí, recé, alabado sea Dios',
     noButton: 'No',
     reminderNote: 'Si aún no has rezado, Rafiq te lo recordará suavemente de nuevo en 15 minutos.',
+    subhPrayerName: 'Subh',
+    fajrPassedNotice: 'Aviso: el tiempo del Fajr ya pasó tras la salida del sol.',
   },
   gadget: {
     nextPrayer: 'Siguiente',

@@ -500,6 +500,8 @@ export interface TranslationDict {
     yesButton: string;
     noButton: string;
     reminderNote: string;
+    subhPrayerName: string;
+    fajrPassedNotice: string;
   };
   gadget: {
     nextPrayer: string;

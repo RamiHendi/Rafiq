@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version tag (e.g. v4.2.0)'
+        description: 'Release version tag (e.g. v4.3.0)'
         required: true
-        default: 'v4.2.0'
+        default: 'v4.3.0'
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         run: |
           node --input-type=commonjs << 'EOF'
           const fs = require('fs');
-          const cleanVer = (process.env.RELEASE_TAG || '4.2.0').replace(/^v/i, '').trim();
+          const cleanVer = (process.env.RELEASE_TAG || '4.3.0').replace(/^v/i, '').trim();
           if (/^\d+\.\d+\.\d+/.test(cleanVer)) {
             const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
             pkg.version = cleanVer;
@@ -73,7 +73,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           $ver = ($env:RELEASE_TAG -replace '^v', '').Trim()
-          if (-not $ver) { $ver = '4.2.0' }
+          if (-not $ver) { $ver = '4.3.0' }
           New-Item -ItemType Directory -Force -Path release | Out-Null
 
           $nsisExe = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1

@@ -1,7 +1,10 @@
 
 use crate::audio_mixer;
 use crate::state::AppState;
+use parking_lot::Mutex;
+use serde::Deserialize;
 use std::sync::atomic::Ordering;
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{
@@ -14,6 +17,411 @@ const GADGET_BASE_HEIGHT: f64 = 86.0;
 const GADGET_ALERT_HEIGHT: f64 = 222.0;
 const CHECKIN_WIDTH: f64 = 476.0;
 const CHECKIN_HEIGHT: f64 = 296.0;
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckInRectCss {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckInHitboxesInput {
+    pub yes: CheckInRectCss,
+    pub no: CheckInRectCss,
+}
+
+#[cfg(windows)]
+const WM_MOUSELEAVE_MSG: u32 = 0x02A3;
+
+#[cfg(windows)]
+static CHECKIN_HIT_APP: OnceLock<AppHandle> = OnceLock::new();
+#[cfg(windows)]
+static CHECKIN_HIT_CLASS_REGISTERED: OnceLock<bool> = OnceLock::new();
+#[cfg(windows)]
+static CHECKIN_HIT_HWND: Mutex<isize> = Mutex::new(0);
+#[cfg(windows)]
+static CHECKIN_HITBOXES: Mutex<(CheckInHitboxesInput, f64)> = Mutex::new((
+    CheckInHitboxesInput {
+        yes: CheckInRectCss {
+            left: 162.0,
+            top: 200.0,
+            right: 446.0,
+            bottom: 262.0,
+        },
+        no: CheckInRectCss {
+            left: 30.0,
+            top: 200.0,
+            right: 150.0,
+            bottom: 262.0,
+        },
+    },
+    1.0,
+));
+#[cfg(windows)]
+static CHECKIN_HOVER_BTN: Mutex<u8> = Mutex::new(0);
+#[cfg(windows)]
+static CHECKIN_PRESSED_BTN: Mutex<u8> = Mutex::new(0);
+
+pub fn update_checkin_hitboxes(hitboxes: CheckInHitboxesInput) {
+    #[cfg(windows)]
+    {
+        let mut guard = CHECKIN_HITBOXES.lock();
+        guard.0 = hitboxes;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hitboxes;
+    }
+}
+
+#[cfg(windows)]
+fn hit_test_checkin_button_win32(client_x: i32, client_y: i32) -> u8 {
+    let (boxes, scale) = *CHECKIN_HITBOXES.lock();
+    let s = if scale.is_finite() && scale > 0.25 { scale } else { 1.0 };
+    let cx = (client_x as f64) / s;
+    let cy = (client_y as f64) / s;
+    let pad = 2.0;
+    if cx >= boxes.yes.left - pad
+        && cx <= boxes.yes.right + pad
+        && cy >= boxes.yes.top - pad
+        && cy <= boxes.yes.bottom + pad
+    {
+        return 1;
+    }
+    if cx >= boxes.no.left - pad
+        && cx <= boxes.no.right + pad
+        && cy >= boxes.no.top - pad
+        && cy <= boxes.no.bottom + pad
+    {
+        return 2;
+    }
+    0
+}
+
+#[cfg(windows)]
+fn emit_checkin_overlay_state(event_name: &str, value: Option<&str>) {
+    if let Some(app) = CHECKIN_HIT_APP.get() {
+        if let Some(win) = app.get_webview_window("checkin") {
+            let payload = match value {
+                Some(v) => serde_json::Value::String(v.to_string()),
+                None => serde_json::Value::Null,
+            };
+            let _ = win.emit(event_name, payload);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn hide_checkin_hit_window_on_ui() {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+
+    *CHECKIN_HOVER_BTN.lock() = 0;
+    *CHECKIN_PRESSED_BTN.lock() = 0;
+    let raw = *CHECKIN_HIT_HWND.lock();
+    if raw != 0 {
+        unsafe {
+            let _ = ShowWindow(HWND(raw as *mut std::ffi::c_void), SW_HIDE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_checkin_hit_window_on_ui() {}
+
+#[cfg(windows)]
+fn dispatch_checkin_hit_answer_win32(answer: &str) {
+    hide_checkin_hit_window_on_ui();
+    let Some(app) = CHECKIN_HIT_APP.get() else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    let payload_opt = state.active_checkin_payload.lock().take();
+    if let Some(win) = app.get_webview_window("checkin") {
+        let _ = win.emit("rafiq:checkin-hover", serde_json::Value::Null);
+        let _ = win.emit("rafiq:checkin-active", serde_json::Value::Null);
+        let _ = win.emit("rafiq:prayer-checkin-data", serde_json::Value::Null);
+        hide_overlay_win32_keep_webview_visible(&win);
+    }
+    if let Some(payload) = payload_opt {
+        let prayer_id = payload
+            .get("prayerId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let date_key = payload
+            .get("dateKey")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        if !prayer_id.is_empty() && !date_key.is_empty() {
+            let response = serde_json::json!({
+                "prayerId": prayer_id,
+                "dateKey": date_key,
+                "answer": answer,
+            });
+            if let Err(err) = app.emit("rafiq:prayer-checkin-response", response) {
+                state.diagnostics.record_error(
+                    Some(app),
+                    "windows_mgr",
+                    "checkin.hit_emit_response",
+                    err.to_string(),
+                    None,
+                );
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn checkin_hit_wnd_proc(
+    hwnd: windows::Win32::Foundation::HWND,
+    umsg: u32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::Foundation::{LRESULT, POINT};
+    use windows::Win32::Graphics::Gdi::ScreenToClient;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DefWindowProcW, GetCursorPos, LoadCursorW, SetCursor, IDC_ARROW, IDC_HAND, MA_NOACTIVATE,
+        WM_ACTIVATE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCACTIVATE,
+        WM_SETCURSOR,
+    };
+
+    match umsg {
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_ACTIVATE | WM_NCACTIVATE => LRESULT(0),
+        WM_SETCURSOR => {
+            let mut pt = POINT::default();
+            let btn = if GetCursorPos(&mut pt).is_ok() && ScreenToClient(hwnd, &mut pt).as_bool() {
+                hit_test_checkin_button_win32(pt.x, pt.y)
+            } else {
+                *CHECKIN_HOVER_BTN.lock()
+            };
+            let cursor_id = if btn == 1 || btn == 2 {
+                IDC_HAND
+            } else {
+                IDC_ARROW
+            };
+            if let Ok(cur) = LoadCursorW(None, cursor_id) {
+                let _ = SetCursor(Some(cur));
+            }
+            LRESULT(1)
+        }
+        WM_MOUSEMOVE => {
+            let mut tme = TRACKMOUSEEVENT {
+                cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: hwnd,
+                dwHoverTime: 0,
+            };
+            let _ = TrackMouseEvent(&mut tme);
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let btn = hit_test_checkin_button_win32(x, y);
+            let changed = {
+                let mut g = CHECKIN_HOVER_BTN.lock();
+                if *g != btn {
+                    *g = btn;
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                let label = match btn {
+                    1 => Some("yes"),
+                    2 => Some("no"),
+                    _ => None,
+                };
+                emit_checkin_overlay_state("rafiq:checkin-hover", label);
+            }
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE_MSG => {
+            *CHECKIN_HOVER_BTN.lock() = 0;
+            *CHECKIN_PRESSED_BTN.lock() = 0;
+            emit_checkin_overlay_state("rafiq:checkin-hover", None);
+            emit_checkin_overlay_state("rafiq:checkin-active", None);
+            LRESULT(0)
+        }
+        WM_LBUTTONDOWN => {
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let btn = hit_test_checkin_button_win32(x, y);
+            *CHECKIN_PRESSED_BTN.lock() = btn;
+            let label = match btn {
+                1 => Some("yes"),
+                2 => Some("no"),
+                _ => None,
+            };
+            emit_checkin_overlay_state("rafiq:checkin-active", label);
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            let pressed = {
+                let mut g = CHECKIN_PRESSED_BTN.lock();
+                let prev = *g;
+                *g = 0;
+                prev
+            };
+            emit_checkin_overlay_state("rafiq:checkin-active", None);
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let btn = hit_test_checkin_button_win32(x, y);
+            if btn != 0 && btn == pressed {
+                let answer = if btn == 1 { "prayed" } else { "not-yet" };
+                dispatch_checkin_hit_answer_win32(answer);
+            }
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, umsg, wparam, lparam),
+    }
+}
+
+#[cfg(windows)]
+fn ensure_checkin_hit_window_on_ui(app: &AppHandle) -> Option<windows::Win32::Foundation::HWND> {
+    use windows::core::w;
+    use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND};
+    use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, LoadCursorW, RegisterClassW, SetLayeredWindowAttributes, ShowWindow,
+        IDC_ARROW, LWA_ALPHA, SW_HIDE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    };
+
+    let _ = CHECKIN_HIT_APP.set(app.clone());
+
+    {
+        let existing = *CHECKIN_HIT_HWND.lock();
+        if existing != 0 {
+            return Some(HWND(existing as *mut std::ffi::c_void));
+        }
+    }
+
+    unsafe {
+        let hinstance = GetModuleHandleW(None)
+            .map(|m| HINSTANCE(m.0))
+            .unwrap_or_default();
+        let class_name = w!("RafiqCheckInHitLayer");
+
+        CHECKIN_HIT_CLASS_REGISTERED.get_or_init(|| {
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(checkin_hit_wnd_proc),
+                hInstance: hinstance,
+                hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+                hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
+                lpszClassName: class_name,
+                ..Default::default()
+            };
+            RegisterClassW(&wc) != 0
+        });
+
+        match CreateWindowExW(
+            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
+            class_name,
+            w!("Rafiq CheckIn HitLayer"),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            Some(hinstance),
+            None,
+        ) {
+            Ok(hwnd) => {
+                let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 1, LWA_ALPHA);
+                let _ = ShowWindow(hwnd, SW_HIDE);
+                *CHECKIN_HIT_HWND.lock() = hwnd.0 as isize;
+                Some(hwnd)
+            }
+            Err(e) => {
+                let st = app.state::<AppState>();
+                st.diagnostics.record_error(
+                    Some(app),
+                    "windows_mgr",
+                    "checkin_hit.CreateWindowExW",
+                    format!("Failed creating check-in hit layer: {}", e),
+                    Some(format!("0x{:08X}", e.code().0 as u32)),
+                );
+                None
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn position_checkin_hit_window_on_ui(
+    app: &AppHandle,
+    phys_x: i32,
+    phys_y: i32,
+    phys_w: u32,
+    phys_h: u32,
+    scale: f64,
+    ensure_visible: bool,
+) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
+        SW_SHOWNOACTIVATE,
+    };
+
+    CHECKIN_HITBOXES.lock().1 = scale;
+    let Some(hit_hwnd) = ensure_checkin_hit_window_on_ui(app) else {
+        return;
+    };
+    let mut flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    if ensure_visible {
+        flags |= SWP_SHOWWINDOW;
+    }
+    unsafe {
+        let _ = SetWindowPos(
+            hit_hwnd,
+            Some(HWND_TOPMOST),
+            phys_x,
+            phys_y,
+            phys_w as i32,
+            phys_h as i32,
+            flags,
+        );
+        if ensure_visible {
+            let _ = ShowWindow(hit_hwnd, SW_SHOWNOACTIVATE);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn pin_checkin_hit_window_topmost_on_ui(app: &AppHandle) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+        SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE,
+    };
+
+    let Some(hit_hwnd) = ensure_checkin_hit_window_on_ui(app) else {
+        return;
+    };
+    unsafe {
+        let _ = SetWindowPos(
+            hit_hwnd,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
+        );
+        let _ = ShowWindow(hit_hwnd, SW_SHOWNOACTIVATE);
+    }
+}
 
 fn unix_now_ms() -> u64 {
     SystemTime::now()
@@ -260,14 +668,144 @@ fn configure_overlay_ex_style(app: &AppHandle, win: &WebviewWindow, no_activate:
 fn configure_overlay_ex_style(_app: &AppHandle, _win: &WebviewWindow, _no_activate: bool) {}
 
 #[cfg(windows)]
-fn activate_topmost_window_win11(hwnd: windows::Win32::Foundation::HWND) {
-    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
-    use windows::Win32::UI::WindowsAndMessaging::{
-        AllowSetForegroundWindow, BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId,
-        IsHungAppWindow, SetForegroundWindow,
+fn is_d3d_fullscreen_active_win32() -> bool {
+    use windows::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN,
     };
 
     unsafe {
+        SHQueryUserNotificationState()
+            .map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(windows)]
+fn is_shell_or_self_window_win32(
+    target: windows::Win32::Foundation::HWND,
+    our_hwnd: windows::Win32::Foundation::HWND,
+) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowThreadProcessId};
+
+    if target.0.is_null() || target == our_hwnd {
+        return true;
+    }
+    unsafe {
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(target, Some(&mut pid));
+        if pid == 0 || pid == std::process::id() {
+            return true;
+        }
+        let mut cls_buf = [0u16; 128];
+        let len = GetClassNameW(target, &mut cls_buf);
+        if len > 0 {
+            let cls = String::from_utf16_lossy(&cls_buf[..len as usize]);
+            if matches!(
+                cls.as_str(),
+                "Progman"
+                    | "WorkerW"
+                    | "Shell_TrayWnd"
+                    | "Shell_SecondaryTrayWnd"
+                    | "DV2ControlHost"
+                    | "Windows.UI.Core.CoreWindow"
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(windows)]
+fn is_window_blocking_fullscreen_win32(
+    target: windows::Win32::Foundation::HWND,
+    our_hwnd: windows::Win32::Foundation::HWND,
+    mx: i32,
+    my: i32,
+    mw: u32,
+    mh: u32,
+) -> bool {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, GetWindowRect, GWL_EXSTYLE, WS_EX_TOPMOST,
+    };
+
+    if is_shell_or_self_window_win32(target, our_hwnd) {
+        return false;
+    }
+    if is_d3d_fullscreen_active_win32() {
+        return true;
+    }
+    unsafe {
+        let mut r = RECT::default();
+        if GetWindowRect(target, &mut r).is_ok() {
+            let rw = r.right - r.left;
+            let rh = r.bottom - r.top;
+            let covers_monitor = rw >= ((mw as i32) * 90) / 100
+                && rh >= ((mh as i32) * 90) / 100
+                && (r.left - mx).abs() <= 48
+                && (r.top - my).abs() <= 48;
+            if covers_monitor {
+                return true;
+            }
+            let ex = GetWindowLongW(target, GWL_EXSTYLE);
+            if (ex & (WS_EX_TOPMOST.0 as i32)) != 0 && rw >= ((mw as i32) * 50) / 100 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(windows)]
+fn bounce_window_topmost_rect_win32(
+    hwnd: windows::Win32::Foundation::HWND,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    activate: bool,
+) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+        SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
+    };
+
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_NOTOPMOST),
+            x,
+            y,
+            w as i32,
+            h as i32,
+            SWP_NOOWNERZORDER | SWP_NOACTIVATE,
+        );
+        let mut flags = SWP_NOOWNERZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED;
+        if !activate {
+            flags |= SWP_NOACTIVATE;
+        }
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w as i32, h as i32, flags);
+    }
+}
+
+#[cfg(windows)]
+fn activate_topmost_window_win11(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, SetActiveWindow, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VK_MENU,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        AllowSetForegroundWindow, BringWindowToTop, GetForegroundWindow, GetShellWindow,
+        GetWindowThreadProcessId, IsHungAppWindow, IsIconic, SetForegroundWindow, ShowWindow,
+        SwitchToThisWindow, SW_RESTORE,
+    };
+
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
         let _ = AllowSetForegroundWindow(u32::MAX);
         let fg = GetForegroundWindow();
         if fg == hwnd {
@@ -280,17 +818,119 @@ fn activate_topmost_window_win11(hwnd: windows::Win32::Foundation::HWND) {
         } else {
             0
         };
+        let shell_hwnd = GetShellWindow();
+        let shell_tid = if !shell_hwnd.0.is_null() {
+            GetWindowThreadProcessId(shell_hwnd, None)
+        } else {
+            0
+        };
 
-        let attached = fg_tid != 0
+        let attached_fg = fg_tid != 0
             && fg_tid != cur_tid
             && AttachThreadInput(cur_tid, fg_tid, true).as_bool();
+        let attached_shell = shell_tid != 0
+            && shell_tid != cur_tid
+            && shell_tid != fg_tid
+            && AttachThreadInput(cur_tid, shell_tid, true).as_bool();
 
         let _ = BringWindowToTop(hwnd);
         let _ = SetForegroundWindow(hwnd);
+        let _ = SetActiveWindow(hwnd);
+        SwitchToThisWindow(hwnd, true);
 
-        if attached {
+        if GetForegroundWindow() != hwnd {
+            let alt_down = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_MENU,
+                        wScan: 0,
+                        dwFlags: KEYEVENTF_EXTENDEDKEY,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            let alt_up = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_MENU,
+                        wScan: 0,
+                        dwFlags: KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            let _ = SendInput(&[alt_down], std::mem::size_of::<INPUT>() as i32);
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+            let _ = SetActiveWindow(hwnd);
+            SwitchToThisWindow(hwnd, true);
+            let _ = SendInput(&[alt_up], std::mem::size_of::<INPUT>() as i32);
+        }
+
+        if attached_shell {
+            let _ = AttachThreadInput(cur_tid, shell_tid, false);
+        }
+        if attached_fg {
             let _ = AttachThreadInput(cur_tid, fg_tid, false);
         }
+    }
+}
+
+#[cfg(windows)]
+fn force_lock_foreground_win11(
+    hwnd: windows::Win32::Foundation::HWND,
+    prev_fg_hint: Option<windows::Win32::Foundation::HWND>,
+    mx: i32,
+    my: i32,
+    mw: u32,
+    mh: u32,
+) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, ShowWindowAsync, SW_SHOWMINNOACTIVE,
+    };
+
+    unsafe {
+        let initial_fg = prev_fg_hint.unwrap_or_else(|| GetForegroundWindow());
+        let had_blocking_fg = is_window_blocking_fullscreen_win32(initial_fg, hwnd, mx, my, mw, mh);
+
+        bounce_window_topmost_rect_win32(hwnd, mx, my, mw, mh, true);
+        activate_topmost_window_win11(hwnd);
+
+        let cur_fg = GetForegroundWindow();
+        let blocking_hwnd = if cur_fg != hwnd && !is_shell_or_self_window_win32(cur_fg, hwnd) {
+            Some(cur_fg)
+        } else if had_blocking_fg
+            && (cur_fg != hwnd || is_d3d_fullscreen_active_win32())
+            && !is_shell_or_self_window_win32(initial_fg, hwnd)
+        {
+            Some(initial_fg)
+        } else {
+            None
+        };
+
+        if let Some(target) = blocking_hwnd {
+            let _ = ShowWindowAsync(target, SW_SHOWMINNOACTIVE);
+            bounce_window_topmost_rect_win32(hwnd, mx, my, mw, mh, true);
+            activate_topmost_window_win11(hwnd);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn lock_needs_foreground_reclaim_win32(win: &WebviewWindow) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic};
+
+    let Some(hwnd) = to_win32_hwnd(win) else {
+        return false;
+    };
+    unsafe {
+        GetForegroundWindow() != hwnd
+            || IsIconic(hwnd).as_bool()
+            || is_d3d_fullscreen_active_win32()
     }
 }
 
@@ -907,6 +1547,15 @@ fn position_checkin_window_on_ui(app: &AppHandle, win: &WebviewWindow, ensure_vi
             if ensure_visible {
                 show_overlay_no_activate_win32(win);
             }
+            position_checkin_hit_window_on_ui(
+                app,
+                phys_x,
+                phys_y,
+                phys_w,
+                phys_h,
+                scale,
+                ensure_visible,
+            );
             return;
         }
     }
@@ -939,6 +1588,7 @@ fn pin_checkin_no_activate_topmost(app: &AppHandle, win: &WebviewWindow) {
                 );
             }
             show_overlay_no_activate_win32(win);
+            pin_checkin_hit_window_topmost_on_ui(app);
             return;
         }
     }
@@ -956,6 +1606,9 @@ fn reveal_checkin_on_ui(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("checkin") {
         let _ = win.emit("rafiq:prayer-checkin-data", payload.clone());
         configure_overlay_ex_style(app, &win, true);
+        #[cfg(windows)]
+        let _ = win.set_ignore_cursor_events(true);
+        #[cfg(not(windows))]
         let _ = win.set_ignore_cursor_events(false);
         position_checkin_window_on_ui(app, &win, true);
         pin_checkin_no_activate_topmost(app, &win);
@@ -1120,8 +1773,11 @@ pub fn hide_checkin_window(app: &AppHandle) -> Result<(), String> {
 
     let app_clone = app.clone();
     app.run_on_main_thread(move || {
+        hide_checkin_hit_window_on_ui();
         if let Some(win) = app_clone.get_webview_window("checkin") {
             let _ = win.set_ignore_cursor_events(true);
+            let _ = win.emit("rafiq:checkin-hover", serde_json::Value::Null);
+            let _ = win.emit("rafiq:checkin-active", serde_json::Value::Null);
             let _ = win.emit("rafiq:prayer-checkin-data", serde_json::Value::Null);
             hide_overlay_win32_keep_webview_visible(&win);
         }
@@ -1346,7 +2002,13 @@ fn hide_secondary_lock_windows(app: &AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-fn sync_lock_window_bounds_on_ui(app: &AppHandle, activate: bool, force_resize: bool) {
+fn sync_lock_window_bounds_with_hint_on_ui(
+    app: &AppHandle,
+    activate: bool,
+    force_resize: bool,
+    #[cfg(windows)] prev_fg_hint: Option<windows::Win32::Foundation::HWND>,
+    #[cfg(not(windows))] _prev_fg_hint: Option<usize>,
+) {
     let st = app.state::<AppState>();
     if !st.is_locked.load(Ordering::SeqCst) || st.is_quitting.load(Ordering::SeqCst) {
         return;
@@ -1381,32 +2043,34 @@ fn sync_lock_window_bounds_on_ui(app: &AppHandle, activate: bool, force_resize: 
     if needs_resize {
         let _ = main_win.set_position(PhysicalPosition::new(mx, my));
         let _ = main_win.set_size(PhysicalSize::new(mw, mh));
-        set_window_rect_topmost_on_ui(app, &main_win, mx, my, mw, mh, true, activate);
-        #[cfg(windows)]
-        {
-            use windows::Win32::UI::WindowsAndMessaging::{
-                SetWindowPos, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
-            };
-            if let Some(hwnd) = to_win32_hwnd(&main_win) {
-                let mut flags = SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
-                if !activate {
-                    flags |= SWP_NOACTIVATE;
-                }
-                unsafe {
-                    let _ = SetWindowPos(
-                        hwnd,
-                        Some(HWND_TOPMOST),
-                        mx,
-                        my,
-                        mw as i32,
-                        mh as i32,
-                        flags,
-                    );
-                }
-            }
+    }
+
+    #[cfg(windows)]
+    {
+        if !main_win.is_visible().unwrap_or(false) {
+            let _ = main_win.show();
         }
-    } else {
-        pin_window_topmost(app, &main_win, true, activate);
+        if let Some(hwnd) = to_win32_hwnd(&main_win) {
+            if activate {
+                force_lock_foreground_win11(hwnd, prev_fg_hint, mx, my, mw, mh);
+                let _ = main_win.set_focus();
+            } else if needs_resize {
+                bounce_window_topmost_rect_win32(hwnd, mx, my, mw, mh, false);
+            } else {
+                pin_window_topmost(app, &main_win, true, false);
+            }
+        } else {
+            pin_window_topmost(app, &main_win, true, activate);
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        if needs_resize {
+            set_window_rect_topmost_on_ui(app, &main_win, mx, my, mw, mh, true, activate);
+        } else {
+            pin_window_topmost(app, &main_win, true, activate);
+        }
     }
 
     let secondary_monitors = enumerate_secondary_monitors_win32();
@@ -1416,12 +2080,33 @@ fn sync_lock_window_bounds_on_ui(app: &AppHandle, activate: bool, force_resize: 
             if needs_resize {
                 let _ = win.set_position(PhysicalPosition::new(px, py));
                 let _ = win.set_size(PhysicalSize::new(pw, ph));
-                set_window_rect_topmost_on_ui(app, &win, px, py, pw, ph, true, false);
-            } else {
-                pin_window_topmost(app, &win, true, false);
+            }
+            #[cfg(windows)]
+            {
+                if activate || needs_resize {
+                    if let Some(hwnd) = to_win32_hwnd(&win) {
+                        bounce_window_topmost_rect_win32(hwnd, px, py, pw, ph, false);
+                    } else {
+                        set_window_rect_topmost_on_ui(app, &win, px, py, pw, ph, true, false);
+                    }
+                } else {
+                    pin_window_topmost(app, &win, true, false);
+                }
+            }
+            #[cfg(not(windows))]
+            {
+                if needs_resize {
+                    set_window_rect_topmost_on_ui(app, &win, px, py, pw, ph, true, false);
+                } else {
+                    pin_window_topmost(app, &win, true, false);
+                }
             }
         }
     }
+}
+
+fn sync_lock_window_bounds_on_ui(app: &AppHandle, activate: bool, force_resize: bool) {
+    sync_lock_window_bounds_with_hint_on_ui(app, activate, force_resize, None);
 }
 
 pub fn engage_lock(app: &AppHandle) -> Result<(), String> {
@@ -1457,6 +2142,20 @@ pub fn engage_lock(app: &AppHandle) -> Result<(), String> {
             );
             return;
         };
+
+        #[cfg(windows)]
+        let prev_fg_before_lock = {
+            use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+            let fg = unsafe { GetForegroundWindow() };
+            if fg.0.is_null() {
+                None
+            } else {
+                Some(fg)
+            }
+        };
+        #[cfg(not(windows))]
+        let prev_fg_before_lock: Option<usize> = None;
+
         if let Err(err) = main_win.unminimize() {
             st.diagnostics
                 .record_error(Some(&app_ui), "windows_mgr", "lock.unminimize", err.to_string(), None);
@@ -1483,14 +2182,14 @@ pub fn engage_lock(app: &AppHandle) -> Result<(), String> {
                 None,
             );
         }
-        sync_lock_window_bounds_on_ui(&app_ui, true, true);
+        sync_lock_window_bounds_with_hint_on_ui(&app_ui, true, true, prev_fg_before_lock);
         let _ = app_ui.emit("rafiq:window-visibility", true);
     })
     .map_err(|e| e.to_string())?;
 
     let app_settle = app.clone();
     thread::spawn(move || {
-        for delay_ms in [220u64, 550, 1000] {
+        for delay_ms in [150u64, 400, 850, 1500] {
             thread::sleep(Duration::from_millis(delay_ms));
             let st = app_settle.state::<AppState>();
             if !st.is_locked.load(Ordering::SeqCst)
@@ -1718,7 +2417,7 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
             let enabled = state.flags.lock().top_center_gadget_enabled;
 
             let z_interval = if locked {
-                Duration::from_millis(600)
+                Duration::from_millis(500)
             } else if currently_expanded || has_alert {
                 Duration::from_millis(750)
             } else {
@@ -1731,7 +2430,21 @@ pub fn start_gadget_hover_watcher(app: AppHandle) {
                 if locked {
                     let app_ui = app.clone();
                     let _ = app.run_on_main_thread(move || {
-                        sync_lock_window_bounds_on_ui(&app_ui, false, false);
+                        let needs_reclaim = app_ui
+                            .get_webview_window("main")
+                            .map(|w| {
+                                #[cfg(windows)]
+                                {
+                                    lock_needs_foreground_reclaim_win32(&w)
+                                }
+                                #[cfg(not(windows))]
+                                {
+                                    let _ = w;
+                                    false
+                                }
+                            })
+                            .unwrap_or(false);
+                        sync_lock_window_bounds_on_ui(&app_ui, needs_reclaim, false);
                     });
                 } else {
                     if enabled {

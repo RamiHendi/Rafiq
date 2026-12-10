@@ -319,6 +319,11 @@ fn rafiq_schedule_next_lock(app: AppHandle, lock_at_ms: Option<u64>) {
 }
 
 #[tauri::command]
+fn rafiq_set_checkin_hitboxes(hitboxes: windows_mgr::CheckInHitboxesInput) {
+    windows_mgr::update_checkin_hitboxes(hitboxes);
+}
+
+#[tauri::command]
 async fn rafiq_respond_prayer_checkin(
     app: AppHandle,
     response: serde_json::Value,
@@ -569,6 +574,7 @@ pub fn run() {
             rafiq_hide_prayer_checkin,
             rafiq_schedule_prayer_checkin,
             rafiq_schedule_next_lock,
+            rafiq_set_checkin_hitboxes,
             rafiq_respond_prayer_checkin,
             rafiq_engage_lock,
             rafiq_release_lock,

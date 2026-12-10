@@ -180,7 +180,8 @@
         font-family: "Amiri", "Cairo", "Traditional Arabic", "Segoe UI", serif;
         font-size: 18px;
       }
-      .btn:active {
+      .btn:active,
+      .btn.is-active {
         transform: scale(0.98);
       }
       .btn-yes {
@@ -189,14 +190,16 @@
         background: #c8a24e;
         color: #070b0e;
       }
-      .btn-yes:hover {
+      .btn-yes:hover,
+      .btn-yes.is-hover {
         background: #d8b563;
       }
       body.light .btn-yes {
         background: #0f4c4c;
         color: #ffffff;
       }
-      body.light .btn-yes:hover {
+      body.light .btn-yes:hover,
+      body.light .btn-yes.is-hover {
         background: #0c3d3d;
       }
       .btn-no {
@@ -206,7 +209,8 @@
         border-color: rgba(100, 116, 139, 0.45);
         color: #e2e8f0;
       }
-      .btn-no:hover {
+      .btn-no:hover,
+      .btn-no.is-hover {
         background: rgba(51, 65, 85, 0.85);
       }
       body.light .btn-no {
@@ -214,7 +218,8 @@
         border-color: #cbd5e1;
         color: #334155;
       }
-      body.light .btn-no:hover {
+      body.light .btn-no:hover,
+      body.light .btn-no.is-hover {
         background: #f1f5f9;
       }
     </style>
@@ -286,9 +291,46 @@
           return isAr ? s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]) : s;
         }
 
+        let hitboxTimer = null;
+        function reportHitboxes() {
+          const yesEl = document.getElementById('btn-yes');
+          const noEl = document.getElementById('btn-no');
+          if (!yesEl || !noEl) return;
+          const yr = yesEl.getBoundingClientRect();
+          const nr = noEl.getBoundingClientRect();
+          if (yr.width < 1 || nr.width < 1) return;
+          void invoke('rafiq_set_checkin_hitboxes', {
+            hitboxes: {
+              yes: { left: yr.left, top: yr.top, right: yr.right, bottom: yr.bottom },
+              no: { left: nr.left, top: nr.top, right: nr.right, bottom: nr.bottom },
+            },
+          });
+        }
+
+        function scheduleHitboxReport() {
+          requestAnimationFrame(() => {
+            reportHitboxes();
+            requestAnimationFrame(reportHitboxes);
+          });
+          if (hitboxTimer !== null) clearTimeout(hitboxTimer);
+          hitboxTimer = setTimeout(() => {
+            hitboxTimer = null;
+            reportHitboxes();
+          }, 230);
+        }
+
+        function applyButtonClass(cls, target) {
+          const yesEl = document.getElementById('btn-yes');
+          const noEl = document.getElementById('btn-no');
+          if (yesEl) yesEl.classList.toggle(cls, target === 'yes');
+          if (noEl) noEl.classList.toggle(cls, target === 'no');
+        }
+
         function applyCheckInData(data) {
           if (!data) {
             document.body.classList.remove('visible');
+            applyButtonClass('is-hover', null);
+            applyButtonClass('is-active', null);
             activePayload = null;
             return;
           }
@@ -318,6 +360,7 @@
           document.getElementById('btn-yes').textContent = fmtAr(data.yesLabel || '', isAr);
           document.getElementById('btn-no').textContent = fmtAr(data.noLabel || '', isAr);
           document.body.classList.add('visible');
+          scheduleHitboxReport();
         }
 
         async function sendAnswer(answer) {
@@ -370,6 +413,9 @@
         }
 
         await listen('rafiq:prayer-checkin-data', applyCheckInData);
+        await listen('rafiq:checkin-hover', (target) => applyButtonClass('is-hover', target));
+        await listen('rafiq:checkin-active', (target) => applyButtonClass('is-active', target));
+        window.addEventListener('resize', reportHitboxes);
 
         window.addEventListener('focus', () => {
           if (!activePayload) {
